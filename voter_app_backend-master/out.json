@@ -1,0 +1,68 @@
+{
+    "api_version": "2020-08-27",
+    "created": 1635366884,
+    "data": {
+      "object": {
+        "after_expiration": null,
+        "allow_promotion_codes": false,
+        "amount_subtotal": 1500,
+        "amount_total": 1500,
+        "automatic_tax": {
+          "enabled": false,
+          "status": null
+        },
+        "billing_address_collection": "auto",
+        "cancel_url": "https://stripe.com",
+        "client_reference_id": null,
+        "consent": null,
+        "consent_collection": null,
+        "currency": "eur",
+        "customer": "cus_KUHOfxqIr29kMq",
+        "customer_details": {
+          "email": "Testuser@hotmail.com",
+          "phone": null,
+          "tax_exempt": "none",
+          "tax_ids": []
+        },
+        "customer_email": null,
+        "expires_at": 1635453270,
+        "id": "cs_test_a1RvWBAbZVn2krCbV9Uzwvs14W3VFPYn4lIHUkmhZhiw8dHrfFyadPPhCP",
+        "livemode": false,
+        "locale": "auto",
+        "metadata": {},
+        "mode": "subscription",
+        "object": "checkout.session",
+        "payment_intent": null,
+        "payment_method_options": {},
+        "payment_method_types": [
+          "card"
+        ],
+        "payment_status": "paid",
+        "phone_number_collection": {
+          "enabled": false
+        },
+        "recovered_from": null,
+        "setup_intent": null,
+        "shipping": null,
+        "shipping_address_collection": null,
+        "submit_type": null,
+        "subscription": "sub_1JpIpZJdKcC0qUEWKvaUIfN7",
+        "success_url": "https://stripe.com",
+        "total_details": {
+          "amount_discount": 0,
+          "amount_shipping": 0,
+          "amount_tax": 0
+        },
+        "url": null
+      }
+    },
+    "id": "evt_1JpIpcJdKcC0qUEWsikXHtIa",
+    "livemode": false,
+    "object": "event",
+    "pending_webhooks": 2,
+    "request": {
+      "id": "req_ZXAFbNMe4TBmkn",
+      "idempotency_key": "fd2e22b1-3147-4003-924e-c7c3ad8f1b9e"
+    },
+    "type": "checkout.session.completed"
+  }

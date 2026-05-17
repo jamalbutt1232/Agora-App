@@ -1,0 +1,16 @@
+# Local / Python 3.12+ (including 3.14). Use: pip install -r requirements-local.txt
+# MySQL pool: logic/flask_mysqlpool_compat.py (replaces unmaintained flask-mysqlpool on Flask 3).
+Flask==3.0.3
+Werkzeug==3.0.6
+flask-restful==0.3.10
+Flask-Cors==4.0.1
+Flask-Bcrypt==1.0.1
+Flask-Mail==0.9.1
+PyJWT==2.8.0
+redis==4.6.0
+rq==1.15.1
+stripe>=7.0.0,<11
+boto3==1.28.85
+mysql-connector-python==9.0.0
+Pillow>=10.2.0
+requests>=2.31.0

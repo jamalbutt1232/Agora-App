@@ -1,0 +1,33 @@
+/** Backend path segments (relative to `appConfig.apiBaseUrl`). */
+export const apiRoutes = {
+  auth: {
+    login: "/auth/login",
+    signup: "/auth/signup",
+    verify: "/auth/verify",
+    requestReset: "/auth/requestReset",
+    resetPassword: "/auth/resetPassword",
+    /** Public: `province` table (no JWT). */
+    provinces: "/auth/provinces",
+    /** Public: `city` rows for one province (no JWT). */
+    cities: "/auth/cities",
+    /** Public: one city + province name (no JWT). */
+    cityById: "/auth/cityById",
+  },
+  user: {
+    getDbStats: "/user/getDBstats",
+    getPublicFigures: "/user/getPublicFigures",
+    getPublicFigure: "/user/getPublicFigure",
+    voteOnPublicFigure: "/user/voteOnPublicFigure",
+    getPublicFigureVotes: "/user/getPublicFigureVotes",
+    getPublicFigureTrend: "/user/getPublicFigureTrend",
+    likesDislikesRanking: "/user/likesDislikesRanking",
+    getAllQuestions: "/user/getAllQuestions",
+    getQuestionByCity: "/user/getQuestionByCity",
+    voteOnQuestion: "/user/voteOnQuestion",
+    getQuestionVotes: "/user/getQuestionVotes",
+    questionsInCityCount: "/user/questionsInCityCount",
+    changeDetails: "/user/changeDetails",
+    getSurveys: "/user/getSurveys",
+    voteOnSurvey: "/user/voteOnSurvey",
+  },
+} as const;
