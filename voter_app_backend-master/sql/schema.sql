@@ -34,9 +34,13 @@ create table users(
     dailyVotes int default 5,
     goldenVoteAvailable bit(1) default 1,
     stripeCustomerID varchar(255),
+    googleID varchar(255),
+    authProvider varchar(30) default 'local',
+    picture varchar(500),
     foreign key (provinceID) references province(provinceID) on update cascade on delete cascade,
     foreign key (cityID) references city(cityID) on update cascade on delete cascade,
-	unique(email)
+	unique(email),
+    unique(googleID)
 );   
 
 create table admins(

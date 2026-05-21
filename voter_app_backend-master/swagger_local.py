@@ -47,6 +47,154 @@ def setup_swagger(app):
                     },
                 }
             },
+            "/auth/signup": {
+                "post": {
+                    "tags": ["Auth"],
+                    "summary": "Register new citizen user",
+                    "description": "Registers a new user, hashes the password, stores a verification code, and sends an email containing vCode.",
+                    "consumes": ["application/x-www-form-urlencoded"],
+                    "parameters": [
+                        form_param("email", "string", True, "User email"),
+                        form_param("pass", "string", True, "User password"),
+                        form_param("uName", "string", False, "User full name"),
+                        form_param("provinceID", "integer", False, "Province ID"),
+                        form_param("cID", "integer", False, "City ID"),
+                        form_param("age", "integer", True, "User age"),
+                        form_param("gender", "string", True, "User gender"),
+                    ],
+                    "responses": {
+                        "200": {"description": "Signup success; verification code generated and email sent"},
+                        "400": {"description": "Invalid or missing form variables"},
+                        "409": {"description": "Email already exists"},
+                        "500": {"description": "Signup failed or email sending failed"},
+                    },
+                }
+            },
+            "/auth/verify": {
+                "post": {
+                    "tags": ["Auth"],
+                    "summary": "Verify citizen account",
+                    "description": "Marks the user as verified when email and vCode match the stored row. Success is expected when rows affected is 1.",
+                    "consumes": ["application/x-www-form-urlencoded"],
+                    "parameters": [
+                        form_param("email", "string", True, "User email"),
+                        form_param("vCode", "string", True, "Verification code sent by email"),
+                    ],
+                    "responses": {
+                        "200": {"description": "Account verified successfully"},
+                        "400": {"description": "Invalid or missing form variables"},
+                        "401": {"description": "Invalid verification code"},
+                        "500": {"description": "Verification failed"},
+                    },
+                }
+            },
+            "/auth/requestReset": {
+                "post": {
+                    "tags": ["Auth"],
+                    "summary": "Request password reset code",
+                    "description": "Looks up the user email, generates/stores a new vCode, and emails the reset code to the user.",
+                    "consumes": ["application/x-www-form-urlencoded"],
+                    "parameters": [
+                        form_param("email", "string", True, "User email"),
+                    ],
+                    "responses": {
+                        "200": {"description": "Reset code generated and email sent"},
+                        "400": {"description": "Invalid or missing email"},
+                        "404": {"description": "Email not found"},
+                        "500": {"description": "Password reset request failed or email sending failed"},
+                    },
+                }
+            },
+            "/auth/google": {
+                "post": {
+                    "tags": ["Auth"],
+                    "summary": "Google Sign-In (verify idToken server-side)",
+                    "description": (
+                        "Accepts only a Google ID token from the client. "
+                        "Backend verifies the token with Google and issues an app JWT."
+                    ),
+                    "consumes": ["application/json"],
+                    "parameters": [
+                        {
+                            "name": "body",
+                            "in": "body",
+                            "required": True,
+                            "schema": {
+                                "type": "object",
+                                "required": ["idToken"],
+                                "properties": {
+                                    "idToken": {
+                                        "type": "string",
+                                        "description": "Google ID token from the mobile SDK",
+                                    }
+                                },
+                            },
+                        }
+                    ],
+                    "responses": {
+                        "200": {
+                            "description": "JWT and profile; needsProfile true if age/gender/city missing"
+                        },
+                        "400": {"description": "Missing idToken or invalid JSON"},
+                        "401": {"description": "Invalid or unverified Google token"},
+                        "409": {"description": "Email linked to another Google account"},
+                        "503": {"description": "GOOGLE_WEB_CLIENT_ID not configured"},
+                    },
+                }
+            },
+            "/auth/completeGoogleProfile": {
+                "post": {
+                    "tags": ["Auth"],
+                    "summary": "Complete profile after Google sign-up",
+                    "description": "Requires Bearer JWT. Sets age, gender, provinceID, and cityID.",
+                    "consumes": ["application/json"],
+                    "parameters": [
+                        auth_header(),
+                        {
+                            "name": "body",
+                            "in": "body",
+                            "required": True,
+                            "schema": {
+                                "type": "object",
+                                "required": ["age", "gender", "provinceID", "cityID"],
+                                "properties": {
+                                    "age": {"type": "integer", "description": "Age 18+"},
+                                    "gender": {
+                                        "type": "string",
+                                        "description": "m, f, or other non-U code",
+                                    },
+                                    "provinceID": {"type": "integer"},
+                                    "cityID": {"type": "integer"},
+                                },
+                            },
+                        },
+                    ],
+                    "responses": {
+                        "200": {"description": "Profile updated; needsProfile false"},
+                        "400": {"description": "Validation error"},
+                        "403": {"description": "Invalid or missing JWT"},
+                    },
+                }
+            },
+            "/auth/resetPassword": {
+                "post": {
+                    "tags": ["Auth"],
+                    "summary": "Reset password",
+                    "description": "Sets a new password when email, vCode, and password match the stored reset code.",
+                    "consumes": ["application/x-www-form-urlencoded"],
+                    "parameters": [
+                        form_param("email", "string", True, "User email"),
+                        form_param("vCode", "string", True, "Reset verification code"),
+                        form_param("password", "string", True, "New password"),
+                    ],
+                    "responses": {
+                        "200": {"description": "Password reset successfully"},
+                        "400": {"description": "Invalid or missing form variables"},
+                        "401": {"description": "Invalid reset code"},
+                        "500": {"description": "Password reset failed"},
+                    },
+                }
+            },
             "/user/getPublicFigures": {
                 "post": {
                     "tags": ["Public Figures"],
@@ -280,4 +428,21 @@ def setup_swagger(app):
         },
     }
 
-    Swagger(app, template=template)
+    Swagger(
+        app,
+        template=template,
+        config={
+            "headers": [],
+            "specs": [
+                {
+                    "endpoint": "apispec",
+                    "route": "/apispec.json",
+                    "rule_filter": lambda rule: True,
+                    "model_filter": lambda tag: True,
+                }
+            ],
+            "static_url_path": "/flasgger_static",
+            "swagger_ui": True,
+            "specs_route": "/apidocs/",
+        },
+    )

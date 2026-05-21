@@ -1,27 +1,29 @@
 from flask import Flask, request, jsonify, Response, json, Blueprint
 from flask_restful import Api, Resource
-from logic.flask_mysqlpool_compat import MySQLPool
 from flask_bcrypt import Bcrypt
 import jwt
 from datetime import datetime
 from functools import wraps
+
+from logic.app_config import apply_flask_config, jwt_secret
+from logic.db import DB
+from logic.request_payload import merged_payload
 from random import randint, seed
 
 app = Flask(__name__)
-adminAuthBp = Blueprint('admin_auth', __name__)
+apply_flask_config(app)
+adminAuthBp = Blueprint("admin_auth", __name__)
 api = Api(adminAuthBp)
 
-DB = MySQLPool(app)
 bcrypt = Bcrypt(app)
 
 
 class login(Resource):
     def post(self):
         try:
-            # Accept form-encoded, multipart form-data, or JSON payloads.
-            payload = request.get_json(silent=True) or {}
-            email = request.form.get('email') or payload.get('email')
-            password = request.form.get('pass') or payload.get('pass')
+            p = merged_payload()
+            email = p.get('email')
+            password = p.get('pass')
         except Exception as e:
             return {'error': 'incorrect post variables', 'exception': str(e)}, 400
         if not email or not password:
@@ -56,7 +58,7 @@ class login(Resource):
             return {'error': 'incorrect password'}, 401
 
         token = jwt.encode(
-            {'adminToken': True}, 'secret', algorithm='HS256')
+            {'adminToken': True}, jwt_secret(), algorithm='HS256')
         token_str = token if isinstance(token, str) else token.decode('UTF-8')
         conn.close()
         return jsonify({

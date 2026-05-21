@@ -1,0 +1,194 @@
+"""Load secrets and service settings from environment (.env), not source code."""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+_BACKEND_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(_BACKEND_ROOT / ".env")
+
+
+def _env(key: str, default: str | None = None) -> str:
+    val = os.environ.get(key)
+    if val is not None and str(val).strip() != "":
+        return str(val).strip()
+    if default is not None:
+        return default
+    raise RuntimeError(
+        f"Missing environment variable {key}. Copy .env.example to .env and set it."
+    )
+
+
+def jwt_secret() -> str:
+    return _env("JWT_SECRET")
+
+
+def google_web_client_id() -> str:
+    """OAuth 2.0 Web client ID used to verify Google ID tokens (audience)."""
+    return _env("GOOGLE_WEB_CLIENT_ID")
+
+
+def stripe_secret_key() -> str:
+    return _env("STRIPE_SECRET_KEY", "")
+
+
+def stripe_webhook_secret() -> str:
+    return _env("STRIPE_WEBHOOK_SECRET", "")
+
+
+def stripe_publishable_key() -> str:
+    return _env("STRIPE_PUBLISHABLE_KEY", "")
+
+
+def aws_access_key_id() -> str:
+    return _env("AWS_ACCESS_KEY_ID", "")
+
+
+def aws_secret_access_key() -> str:
+    return _env("AWS_SECRET_ACCESS_KEY", "")
+
+
+def s3_bucket_name() -> str:
+    return _env("S3_BUCKET", "voterapp-pictures")
+
+
+def s3_public_base_url() -> str:
+    return _env(
+        "S3_PUBLIC_BASE_URL",
+        "https://voterapp-pictures.s3.us-east-2.amazonaws.com",
+    ).rstrip("/")
+
+
+def mail_server() -> str:
+    return _env("MAIL_SERVER", "smtp.gmail.com")
+
+
+def mail_port() -> int:
+    return int(_env("MAIL_PORT", "465"))
+
+
+def mail_use_ssl() -> bool:
+    return _env("MAIL_USE_SSL", "true").lower() in ("1", "true", "yes", "on")
+
+
+def mail_username() -> str:
+    return _env("MAIL_USERNAME", "")
+
+
+def mail_password() -> str:
+    return _env("MAIL_PASSWORD", "")
+
+
+def _first_env(*keys: str) -> str:
+    """Return the first non-empty env var among `keys`."""
+    for key in keys:
+        val = os.environ.get(key)
+        if val is not None and str(val).strip() != "":
+            return str(val).strip()
+    names = ", ".join(keys)
+    raise RuntimeError(
+        f"Missing MySQL configuration: set one of ({names}) in .env"
+    )
+
+
+def mysql_host() -> str:
+    return _env("MYSQL_HOST", "127.0.0.1")
+
+
+def mysql_port() -> int:
+    return int(_env("MYSQL_PORT", "3306"))
+
+
+def mysql_user() -> str:
+    return _env("MYSQL_USER", "root")
+
+
+def mysql_password() -> str:
+    return _env("MYSQL_PASS")
+
+
+def mysql_database() -> str:
+    return _env("MYSQL_DB", "voterApp")
+
+
+def mysql_pool_name() -> str:
+    return _env("MYSQL_POOL_NAME", "mysql_pool")
+
+
+def mysql_pool_size() -> int:
+    return int(_env("MYSQL_POOL_SIZE", "8"))
+
+
+def mysql_autocommit() -> bool:
+    return _env("MYSQL_AUTOCOMMIT", "true").lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def mysql_charset() -> str:
+    return _env("MYSQL_CHARSET", "utf8mb4")
+
+
+def mysql_collation() -> str:
+    return _env("MYSQL_COLLATION", "utf8mb4_0900_ai_ci")
+
+
+def mysql_pool_reset_session() -> bool:
+    return _env("MYSQL_POOL_RESET_SESSION", "false").lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def apply_mysql_config(app) -> None:
+    """MySQL pool settings for Flask (`flask_mysqlpool_compat.MySQLPool`)."""
+    app.config["MYSQL_HOST"] = mysql_host()
+    app.config["MYSQL_PORT"] = mysql_port()
+    app.config["MYSQL_USER"] = mysql_user()
+    app.config["MYSQL_PASS"] = mysql_password()
+    app.config["MYSQL_DB"] = mysql_database()
+    app.config["MYSQL_POOL_NAME"] = mysql_pool_name()
+    app.config["MYSQL_POOL_SIZE"] = mysql_pool_size()
+    app.config["MYSQL_AUTOCOMMIT"] = mysql_autocommit()
+    app.config["MYSQL_CHARSET"] = mysql_charset()
+    app.config["MYSQL_COLLATION"] = mysql_collation()
+    app.config["MYSQL_POOL_RESET_SESSION"] = mysql_pool_reset_session()
+
+
+def webhook_mysql_connector_config() -> dict:
+    """
+  MySQL connection dict for `logic/webhookFunctions.py` (RQ Stripe worker).
+  Uses `WEBHOOK_MYSQL_*` when set, otherwise the same `MYSQL_*` vars as the API.
+  """
+    port_raw = os.environ.get("WEBHOOK_MYSQL_PORT") or os.environ.get("MYSQL_PORT")
+    port = int(port_raw.strip()) if port_raw and str(port_raw).strip() else mysql_port()
+    return {
+        "host": _first_env("WEBHOOK_MYSQL_HOST", "MYSQL_HOST"),
+        "user": _first_env("WEBHOOK_MYSQL_USER", "MYSQL_USER"),
+        "password": _first_env("WEBHOOK_MYSQL_PASSWORD", "MYSQL_PASS"),
+        "database": _first_env("WEBHOOK_MYSQL_DATABASE", "MYSQL_DB"),
+        "port": port,
+    }
+
+
+def apply_flask_config(app) -> None:
+    """Apply shared config keys onto a Flask app instance (from `.env` only)."""
+    apply_mysql_config(app)
+    app.config["SECRET_KEY_JWT"] = jwt_secret()
+    app.config["S3_BUCKET"] = s3_bucket_name()
+    app.config["S3_KEY"] = aws_access_key_id()
+    app.config["S3_SECRET"] = aws_secret_access_key()
+    app.config["S3_LOCATION"] = s3_public_base_url()
+    app.config.update(
+        MAIL_SERVER=mail_server(),
+        MAIL_PORT=mail_port(),
+        MAIL_USE_SSL=mail_use_ssl(),
+        MAIL_USE_TLS=False,
+        MAIL_USERNAME=mail_username(),
+        MAIL_PASSWORD=mail_password(),
+    )

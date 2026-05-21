@@ -1,7 +1,7 @@
 from flask import Flask, request, jsonify, Response, json, Blueprint
 from flask_restful import Api, Resource
-from logic.flask_mysqlpool_compat import MySQLPool
 from flask_bcrypt import Bcrypt
+from logic.db import DB
 import jwt
 import os
 from datetime import datetime, date
@@ -9,8 +9,21 @@ from functools import wraps
 from random import randint, seed
 from flask_mail import Mail,  Message
 
+import secrets
+
+from logic.app_config import apply_flask_config, jwt_secret
+from logic.geo_public import register_geo_public_routes
+from logic.google_auth import (
+    GoogleTokenError,
+    session_payload_from_row,
+    verify_google_id_token,
+)
+from logic.jwt_auth import decode_citizen_user_id, token_required
+from logic.request_payload import merged_payload
+
 
 app = Flask(__name__)
+apply_flask_config(app)
 userAuthBp = Blueprint('user_auth', __name__)
 api = Api(userAuthBp)
 
@@ -19,19 +32,6 @@ def _env_bool(name: str, default: str = "false") -> bool:
     v = os.environ.get(name, default)
     return str(v).lower() in ("1", "true", "yes", "on")
 
-
-# SMTP for verification / password-reset emails. Override via env; for local dev set
-# SKIP_SIGNUP_EMAIL=1 to skip SMTP and print the code in the server console instead.
-app.config.update(
-    MAIL_SERVER=os.environ.get("MAIL_SERVER", "smtp.gmail.com"),
-    MAIL_PORT=int(os.environ.get("MAIL_PORT", "465")),
-    MAIL_USE_SSL=_env_bool("MAIL_USE_SSL", "true"),
-    MAIL_USE_TLS=False,
-    MAIL_USERNAME=os.environ.get("MAIL_USERNAME", "appagora7@gmail.com"),
-    MAIL_PASSWORD=os.environ.get("MAIL_PASSWORD", "devpassword1"),
-)
-
-DB = MySQLPool(app)
 bcrypt = Bcrypt(app)
 
 mail = Mail(app)
@@ -85,18 +85,18 @@ class signUp(Resource):
     # method_decorators=[token_required]
     def post(self):
         try:
-            uName = request.form["uName"]
-            email = request.form["email"]
-            cID = request.form["cID"]
-            password = request.form["pass"]
+            uName = merged_payload()["uName"]
+            email = merged_payload()["email"]
+            cID = merged_payload()["cID"]
+            password = merged_payload()["pass"]
         except Exception as e:
             return {"error": "incorrect post variables", "exception": str(e)}, 400
 
-        gender_in = (request.form.get("gender") or "").strip()
+        gender_in = (merged_payload().get("gender") or "").strip()
         gender_db = gender_in if gender_in else "U"
-        province_id_raw = (request.form.get("provinceID") or "").strip()
-        age_raw = (request.form.get("age") or "").strip()
-        dob_raw = (request.form.get("dob") or "").strip()
+        province_id_raw = (merged_payload().get("provinceID") or "").strip()
+        age_raw = (merged_payload().get("age") or "").strip()
+        dob_raw = (merged_payload().get("dob") or "").strip()
 
         if not uName or not email or not cID or not password:
             return {"error": "empty post variables"}, 400
@@ -177,7 +177,7 @@ class signUp(Resource):
                     "Verification code for AGORA",
                     sender=app.config["MAIL_USERNAME"],
                     recipients=[email],
-                    body="code = {}".format(vCode),
+                    body=f"code = {vCode}",
                 )
         except Exception as e:
             # Remove row so the user can retry signup after fixing SMTP or using SKIP_SIGNUP_EMAIL.
@@ -195,9 +195,9 @@ class signUp(Resource):
 class verify(Resource):
     def post(self):
         try:
-            email = request.form['email']
-            vCode = request.form['vCode']
-            # print(request.form)
+            email = merged_payload()['email']
+            vCode = merged_payload()['vCode']
+            # print(merged_payload())
         except Exception as e:
             # print(e)
             return {'error': 'incorrect post variables', 'exception': str(e)}, 400
@@ -226,8 +226,8 @@ class verify(Resource):
 class login(Resource):
     def post(self):
         try:
-            email = request.form['email']
-            password = request.form['pass']
+            email = merged_payload()['email']
+            password = merged_payload()['pass']
         except Exception as e:
             # print(e)
             return {'error': 'incorrect post variables', 'exception': str(e)}, 400
@@ -236,18 +236,18 @@ class login(Resource):
 
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
-        query = '''
-                select userID, passwordHash, Uname, gender, cityID, age,
-                verified, premiumUser from users where email = '{}'
-        '''.format(email)
-        # print(query)
         try:
-            cursor.execute(query)
-
+            cursor.execute(
+                """
+                select userID, passwordHash, Uname, gender, cityID, age,
+                       verified, premiumUser, picture from users where email = %(email)s
+                """,
+                {"email": email},
+            )
         except Exception as e:
             conn.close()
             return {'error': 'SQL query fail', 'exception': str(e)}, 500
-        
+
         ret = cursor.fetchall()
         if cursor.rowcount != 1:
             conn.close()
@@ -262,9 +262,10 @@ class login(Resource):
             return {'error': 'user not verified'}, 401
 
         token = jwt.encode(
-            {'userID': ret[0]['userID']}, 'secret', algorithm='HS256')
+            {'userID': ret[0]['userID']}, jwt_secret(), algorithm='HS256')
         token_str = token if isinstance(token, str) else token.decode('UTF-8')
         conn.close()
+        pic = (ret[0].get('picture') or '').strip() or None
         return jsonify({
             'token': token_str,
             'uName': ret[0]['Uname'],
@@ -272,13 +273,14 @@ class login(Resource):
             'cityID': ret[0]['cityID'],
             'age': ret[0]['age'],
             'premiumUser': ret[0]['premiumUser'],
-            'userID': ret[0]['userID']
+            'userID': ret[0]['userID'],
+            'picture': pic,
         })
 
 class requestReset(Resource):
     def post(self):
         try:
-            email = request.form['email']
+            email = merged_payload()['email']
             
         except Exception as e:
             # print(e)
@@ -288,17 +290,18 @@ class requestReset(Resource):
 
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
-        query = '''
-                select userID, passwordHash, Uname, gender, cityID, age,
-                verified, premiumUser from users where email = '{}'
-        '''.format(email)
         try:
-            cursor.execute(query)
-
+            cursor.execute(
+                """
+                select userID, passwordHash, Uname, gender, cityID, age,
+                       verified, premiumUser, picture from users where email = %(email)s
+                """,
+                {"email": email},
+            )
         except Exception as e:
             conn.close()
             return {'error': 'SQL query fail', 'exception': str(e)}, 500
-        
+
         ret = cursor.fetchall()
         if cursor.rowcount != 1:
             conn.close()
@@ -323,7 +326,7 @@ class requestReset(Resource):
                     "Reset code for AGORA",
                     sender=app.config["MAIL_USERNAME"],
                     recipients=[email],
-                    body="code = {}".format(vCode),
+                    body=f"code = {vCode}",
                 )
         except Exception as e:
             return {"error": "Email send failed", "exception": str(e)}, 500
@@ -333,9 +336,9 @@ class requestReset(Resource):
 class resetPassword(Resource):
     def post(self):
         try:
-            email = request.form['email']
-            vCode = request.form['vCode']
-            newPassword = request.form['password']
+            email = merged_payload()['email']
+            vCode = merged_payload()['vCode']
+            newPassword = merged_payload()['password']
         except Exception as e:
             # print(e)
             return {'error': 'incorrect post variables', 'exception': str(e)}, 400
@@ -346,13 +349,18 @@ class resetPassword(Resource):
         cursor = conn.cursor(dictionary=True)
         pw_hash = bcrypt.generate_password_hash(newPassword)
        
-        query = '''
-            update users set passwordHash = '{}'
-            where email = %(email)s and vCode = %(vCode)s   
-        '''.format(pw_hash.decode('utf-8'))
-        # print(query)
         try:
-            cursor.execute(query, {'email':email , 'vCode':vCode})
+            cursor.execute(
+                """
+                update users set passwordHash = %(hash)s
+                where email = %(email)s and vCode = %(vCode)s
+                """,
+                {
+                    "hash": pw_hash.decode("utf-8"),
+                    "email": email,
+                    "vCode": vCode,
+                },
+            )
             rc = cursor.rowcount
             conn.close()
         except Exception as e:
@@ -365,90 +373,190 @@ class resetPassword(Resource):
         return {'message':'password updated'}, 200
 
 
-class listProvinces(Resource):
-    """Public: all provinces for signup / profile pickers (`province` table)."""
+def _issue_citizen_jwt(user_id: int) -> str:
+    token = jwt.encode({"userID": user_id}, jwt_secret(), algorithm="HS256")
+    return token if isinstance(token, str) else token.decode("utf-8")
+
+
+def _fetch_user_by_email(cursor, email: str):
+    cursor.execute(
+        """
+        SELECT userID, Uname, email, gender, cityID, provinceID, age,
+               verified, premiumUser, googleID, authProvider, picture
+        FROM users
+        WHERE email = %(email)s
+        """,
+        {"email": email},
+    )
+    return cursor.fetchone()
+
+
+def _fetch_user_by_id(cursor, user_id: int):
+    cursor.execute(
+        """
+        SELECT userID, Uname, email, gender, cityID, provinceID, age,
+               verified, premiumUser, googleID, authProvider, picture
+        FROM users
+        WHERE userID = %(userID)s
+        """,
+        {"userID": user_id},
+    )
+    return cursor.fetchone()
+
+
+def _unusable_password_hash() -> str:
+    raw = secrets.token_urlsafe(48)
+    pw_hash = bcrypt.generate_password_hash(raw)
+    return pw_hash.decode("utf-8") if isinstance(pw_hash, bytes) else str(pw_hash)
+
+
+class googleAuth(Resource):
+    def post(self):
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return {"error": "expected JSON body"}, 400
+        id_token_raw = body.get("idToken")
+        if id_token_raw is None:
+            return {"error": "missing idToken"}, 400
+
+        try:
+            google_user = verify_google_id_token(str(id_token_raw))
+        except GoogleTokenError as exc:
+            return {"error": exc.message}, exc.status_code
+
+        conn = DB.connection.get_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            row = _fetch_user_by_email(cursor, google_user["email"])
+            if row:
+                user_id = row["userID"]
+                stored_gid = (row.get("googleID") or "").strip()
+                if stored_gid and stored_gid != google_user["googleId"]:
+                    conn.close()
+                    return {"error": "email already linked to another Google account"}, 409
+                cursor.execute(
+                    """
+                    UPDATE users
+                    SET googleID = COALESCE(googleID, %(googleID)s),
+                        picture = COALESCE(%(picture)s, picture),
+                        verified = GREATEST(verified, 1)
+                    WHERE userID = %(userID)s
+                    """,
+                    {
+                        "userID": user_id,
+                        "googleID": google_user["googleId"],
+                        "picture": google_user.get("picture"),
+                    },
+                )
+                conn.commit()
+                row = _fetch_user_by_id(cursor, user_id)
+            else:
+                pw_str = _unusable_password_hash()
+                cursor.execute(
+                    """
+                    INSERT INTO users (
+                        Uname, email, gender, cityID, provinceID, age,
+                        passwordHash, verified, authProvider, googleID, picture
+                    )
+                    VALUES (
+                        %(uName)s, %(email)s, %(gender)s, NULL, NULL, NULL,
+                        %(passwordHash)s, 1, %(authProvider)s, %(googleID)s, %(picture)s
+                    )
+                    """,
+                    {
+                        "uName": google_user["name"][:90],
+                        "email": google_user["email"],
+                        "gender": "U",
+                        "passwordHash": pw_str,
+                        "authProvider": "google",
+                        "googleID": google_user["googleId"],
+                        "picture": google_user.get("picture"),
+                    },
+                )
+                conn.commit()
+                user_id = cursor.lastrowid
+                row = _fetch_user_by_id(cursor, user_id)
+
+            token_str = _issue_citizen_jwt(user_id)
+            conn.close()
+            return jsonify(session_payload_from_row(row, token_str))
+        except Exception as e:
+            conn.close()
+            return {"error": "SQL query fail", "exception": str(e)}, 500
+
+
+class completeGoogleProfile(Resource):
+    method_decorators = [token_required]
 
     def post(self):
+        try:
+            user_id = decode_citizen_user_id()
+        except Exception:
+            return {"message": "Token is invalid"}, 403
+
+        p = merged_payload()
+        age_raw = (p.get("age") or "").strip()
+        gender_in = (p.get("gender") or "").strip()
+        province_id_raw = (p.get("provinceID") or "").strip()
+        c_id_raw = (p.get("cityID") or p.get("cID") or "").strip()
+
+        if not age_raw or not province_id_raw or not c_id_raw:
+            return {"error": "empty post variables"}, 400
+
+        age_int, age_err = _parse_signup_age_int("", age_raw)
+        if age_err:
+            return {"error": age_err}, 400
+
+        gender_db = gender_in if gender_in and gender_in.upper() != "U" else ""
+        if not gender_db:
+            return {"error": "gender required"}, 400
+
+        try:
+            c_id_int = int(c_id_raw)
+            form_prov = int(province_id_raw)
+        except Exception:
+            return {"error": "invalid city or province"}, 400
+
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
             cursor.execute(
-                "SELECT provinceID, provinceName AS name FROM province ORDER BY provinceName"
+                "SELECT provinceID FROM city WHERE cityID = %s",
+                (c_id_int,),
             )
-            rows = cursor.fetchall()
-        except Exception as e:
-            conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
-        conn.close()
-        return jsonify(rows)
+            crow = cursor.fetchone()
+            if not crow:
+                conn.close()
+                return {"error": "invalid city"}, 400
+            if int(crow["provinceID"]) != form_prov:
+                conn.close()
+                return {"error": "provinceID does not match city"}, 400
 
-
-class listCities(Resource):
-    """Public: cities in one province (`city` table). Form: `provinceID`."""
-
-    def post(self):
-        province_raw = (request.form.get("provinceID") or request.form.get("provinceId") or "").strip()
-        if not province_raw:
-            return {"error": "provinceID required"}, 400
-        try:
-            pid = int(province_raw)
-        except Exception:
-            return {"error": "invalid provinceID"}, 400
-
-        conn = DB.connection.get_connection()
-        cursor = conn.cursor(dictionary=True)
-        try:
             cursor.execute(
                 """
-                SELECT cityID, provinceID, cityName AS name
-                FROM city
-                WHERE provinceID = %(pid)s
-                ORDER BY cityName
+                UPDATE users
+                SET age = %(age)s, gender = %(gender)s,
+                    cityID = %(cityID)s, provinceID = %(provinceID)s
+                WHERE userID = %(userID)s
                 """,
-                {"pid": pid},
+                {
+                    "age": age_int,
+                    "gender": gender_db,
+                    "cityID": c_id_int,
+                    "provinceID": form_prov,
+                    "userID": user_id,
+                },
             )
-            rows = cursor.fetchall()
+            conn.commit()
+            row = _fetch_user_by_id(cursor, user_id)
+            conn.close()
+            if not row:
+                return {"error": "user not found"}, 404
+            token_str = _issue_citizen_jwt(user_id)
+            return jsonify(session_payload_from_row(row, token_str))
         except Exception as e:
             conn.close()
             return {"error": "SQL query fail", "exception": str(e)}, 500
-        conn.close()
-        return jsonify(rows)
-
-
-class getCityById(Resource):
-    """Public: one city + province name (profile display). Form: `cityID`."""
-
-    def post(self):
-        city_raw = (request.form.get("cityID") or request.form.get("cityId") or "").strip()
-        if not city_raw:
-            return {"error": "cityID required"}, 400
-        try:
-            cid = int(city_raw)
-        except Exception:
-            return {"error": "invalid cityID"}, 400
-
-        conn = DB.connection.get_connection()
-        cursor = conn.cursor(dictionary=True)
-        try:
-            cursor.execute(
-                """
-                SELECT c.cityID, c.provinceID, c.cityName AS name, p.provinceName AS provinceName
-                FROM city c
-                JOIN province p ON p.provinceID = c.provinceID
-                WHERE c.cityID = %(cid)s
-                """,
-                {"cid": cid},
-            )
-            row = cursor.fetchone()
-        except Exception as e:
-            conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
-        conn.close()
-        if not row:
-            return {"error": "city not found"}, 404
-        # Same as listProvinces/listCities: return jsonify(...) only — (jsonify(x), 200)
-        # makes Flask-RESTful try to JSON-serialize the Response and raises TypeError.
-        return jsonify(row)
 
 
 api.add_resource(signUp, '/auth/signup')
@@ -456,6 +564,6 @@ api.add_resource(login, '/auth/login')
 api.add_resource(verify, '/auth/verify')
 api.add_resource(requestReset, '/auth/requestReset')
 api.add_resource(resetPassword, '/auth/resetPassword')
-api.add_resource(listProvinces, '/auth/provinces')
-api.add_resource(listCities, '/auth/cities')
-api.add_resource(getCityById, '/auth/cityById')
+api.add_resource(googleAuth, '/auth/google')
+api.add_resource(completeGoogleProfile, '/auth/completeGoogleProfile')
+register_geo_public_routes(api)
