@@ -24,7 +24,12 @@ import { useSurveysQuery } from "../../hooks/useSurveys";
 import type { HomeStackParamList } from "../../navigation/types";
 import type { SurveyListRow } from "../../services/surveyService";
 import {
+  isScaleResponseType,
+} from "../../types/surveyResponses";
+import {
+  surveyScaleStats,
   surveyUserHasVoted,
+  surveyUserRating,
   surveyVoteCounts,
 } from "../../services/surveyService";
 
@@ -61,19 +66,33 @@ export function SurveysListScreen() {
   }, [data]);
 
   function openSurvey(item: SurveyListRow) {
-    const counts = surveyVoteCounts(item);
+    const rt = item.responseType ?? "BINARY_NULLABLE";
     const voted = surveyUserHasVoted(item);
-    const previewYes = voted ? counts.yes : 0;
-    const previewNo = voted ? counts.no : 0;
+    const counts = surveyVoteCounts(item);
+    const scale = surveyScaleStats(item);
     navigation.navigate("SurveyDetail", {
       surveyId: Number(item.surveyID),
       surveyText: item.surveyText,
+      questionText: item.questionText ?? item.surveyText,
       details: item.details ?? "",
       endDate: item.endDate,
-      previewYes,
-      previewNo,
+      responseType: rt,
+      topicNameKey: item.topicNameKey,
+      previewYes: counts.yes,
+      previewNo: counts.no,
+      previewAvg: scale.hidden ? null : scale.avg,
       userHasVoted: voted,
+      userAnswer: surveyUserRating(item),
+      showResultsLink: true,
     });
+  }
+
+  function rowTitle(item: SurveyListRow, tFn: (k: string) => string): string {
+    const key = item.topicNameKey;
+    if (key?.startsWith("surveys.topics.")) {
+      return tFn(key);
+    }
+    return item.questionText ?? item.surveyText;
   }
 
   if (isPending) {
@@ -182,16 +201,46 @@ export function SurveysListScreen() {
                   <MaterialIcons name="poll" size={22} color={APP_PRIMARY} />
                 </View>
                 <Text className="flex-1 font-heading text-[16px] text-neutral-900">
-                  {item.surveyText}
+                  {rowTitle(item, t)}
                 </Text>
                 <MaterialIcons name="chevron-right" size={24} color={APP_PRIMARY} />
               </View>
               <View className="px-4 py-3">
-                {item.details ? (
+                <Text
+                  className="text-[15px] leading-5"
+                  style={{ color: APP_INK_MUTED }}
+                  numberOfLines={2}
+                >
+                  {item.questionText ?? item.surveyText}
+                </Text>
+                {isScaleResponseType(item.responseType) ? (
+                  <View className="mt-2 flex-row flex-wrap gap-2">
+                    {surveyScaleStats(item).avg != null ? (
+                      <Text
+                        className="rounded-full px-2.5 py-1 text-xs font-semibold"
+                        style={{
+                          backgroundColor: APP_SURFACE_LAVENDER,
+                          color: APP_PRIMARY,
+                        }}
+                      >
+                        {t("surveyList.avgPerception", {
+                          avg: surveyScaleStats(item).avg!.toFixed(1),
+                        })}
+                      </Text>
+                    ) : null}
+                    {surveyUserRating(item) != null ? (
+                      <Text className="text-xs font-medium text-neutral-700">
+                        {t("surveyList.yourRating", {
+                          rating: surveyUserRating(item),
+                        })}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : item.details ? (
                   <Text
-                    className="text-[15px] leading-5"
+                    className="mt-2 text-[15px] leading-5"
                     style={{ color: APP_INK_MUTED }}
-                    numberOfLines={3}
+                    numberOfLines={2}
                   >
                     {item.details}
                   </Text>

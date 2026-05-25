@@ -106,8 +106,9 @@ All require **`Authorization: Bearer <user_token>`** (from `/auth/login`), excep
 | POST | `/user/getPublicFigure` | Single-figure row by `pfID` (singular path; implemented by `getPublicFigureDetail` in code). |
 | POST | `/user/getVotedThisWeekPublicFigure` | Figures the user **has** voted on this week. |
 | POST | `/user/changeDetails` | Update profile (`uName`, `email`, `gender`, `cID`, `age`) for matching email. |
-| POST | `/user/getSurveys` | Surveys with counts and whether the user already voted (`userID`). |
-| POST | `/user/voteOnSurvey` | One-time survey vote (`sID`, `userID`, `vote`). |
+| POST | `/user/getSurveys` | Surveys with `responseType`, topic fields, user answer, and aggregates (scale avg / binary counts). |
+| POST | `/user/getSurveyResults` | Per-survey breakdown: `national`, `region` (province), `municipality` (city). Respects visibility flags; buckets below `SURVEY_MIN_BUCKET_SIZE` (default 5) return `hidden: true`. |
+| POST | `/user/voteOnSurvey` | Submit or update response: scale types use `rating` (1–5); binary uses `vote` (0\|1) or omit for don't know. Upserts one row per user per survey. |
 | POST | `/user/getSubscriptions` | Active premium subscription row for `userID`, if any. |
 | POST | `/user/cancelSubscription` | Cancel Stripe subscription and mark DB row canceled (`userID`, `subscriptionID`); **also** checks JWT `userID` matches `userID` form field. |
 

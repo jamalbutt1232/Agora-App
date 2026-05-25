@@ -14,6 +14,7 @@ import { QuestionsListScreen } from "../screens/home/QuestionsListScreen";
 import { PublicFigureDetailScreen } from "../screens/publicFigures/PublicFigureDetailScreen";
 import { SurveysListScreen } from "../screens/home/SurveysListScreen";
 import { SurveyDetailScreen } from "../screens/home/SurveyDetailScreen";
+import { SurveyResultsScreen } from "../screens/home/SurveyResultsScreen";
 import type { HomeStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -68,6 +69,11 @@ export function HomeStackNavigator() {
               ? `${route.params.surveyText.slice(0, 26)}…`
               : route.params.surveyText,
         })}
+      />
+      <Stack.Screen
+        name="SurveyResults"
+        component={SurveyResultsScreen}
+        options={{ title: t("surveyResults.header") }}
       />
       <Stack.Screen
         name="AboutAgora"

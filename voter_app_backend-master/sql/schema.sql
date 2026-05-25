@@ -155,26 +155,39 @@ create table publicFigureVotingHistory(
     primary key (userID, figureID)
 );
 
+create table surveyTopic(
+    topicID int auto_increment primary key,
+    slug varchar(64) not null,
+    sortOrder int not null default 0,
+    nameKey varchar(128) not null,
+    unique key uq_survey_topic_slug (slug)
+);
+
 create table survey(
-    surveryID int auto_increment primary key,
+    surveyID int auto_increment primary key,
     surveyText nvarchar(2000),
+    questionText nvarchar(500),
+    topicID int,
+    responseType varchar(32) not null default 'BINARY_NULLABLE',
     picture nvarchar(500),
     creationDate timestamp default current_timestamp,
     endDate timestamp,
     resultsPublic bit(1),
     seeResultsBeforeVoting bit(1),
     isActive bit(1),
-    details varchar(2000)
+    details varchar(2000),
+    foreign key (topicID) references surveyTopic(topicID) on update cascade on delete set null
 );
 
 create table surveyVotes(
     userID int,
-    surveryID int,
-    answer bit(1),
+    surveyID int,
+    answer tinyint null comment '1-5 scale, 0/1 binary, NULL=dont know',
     voteTime timestamp default current_timestamp,
+    updatedAt timestamp null on update current_timestamp,
     foreign key (userID) references users(userID) on update cascade on delete cascade,
-    foreign key (surveryID) references survey(surveryID) on update cascade on delete cascade,
-    primary key (userID, surveryID)
+    foreign key (surveyID) references survey(surveyID) on update cascade on delete cascade,
+    primary key (userID, surveyID)
 );
 
 create table premiumSubscription(

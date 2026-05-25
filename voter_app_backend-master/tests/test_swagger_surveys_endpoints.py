@@ -52,8 +52,8 @@ def test_vote_on_survey_valid_or_duplicate(
     data = assert_safe_api_response(r, allowed_status=(200, 400))
     if r.status_code == 400:
         assert data.get("error") in (
-            "vote already exists",
             "quiz expired or not active",
+            "invalid response value",
         )
     else:
-        assert data.get("message") == "vote casted"
+        assert data.get("message") in ("vote casted", "response saved")

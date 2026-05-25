@@ -6,3 +6,6 @@ venv/
 __pycache__/
 *.pyc
 .Python
+docs
+requirements-deploy.txt
+requirements-local.txt

@@ -30,6 +30,7 @@ export const apiRoutes = {
     questionsInCityCount: "/user/questionsInCityCount",
     changeDetails: "/user/changeDetails",
     getSurveys: "/user/getSurveys",
+    getSurveyResults: "/user/getSurveyResults",
     voteOnSurvey: "/user/voteOnSurvey",
   },
 } as const;

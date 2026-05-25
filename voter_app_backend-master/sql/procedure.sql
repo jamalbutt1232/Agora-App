@@ -122,28 +122,50 @@ DELIMITER ;
 
 
 DELIMITER //
-drop procedure voteSurvey//
+drop procedure if exists voteSurvey//
 create PROCEDURE voteSurvey(
 	in userID_ int,
     in sID_ int,
-    in vote_ bit(1),
+    in answer_ TINYINT,
     out stat int
 )
 BEGIN
-	if not exists(
-			select endDate from survey
-            where isActive = 1 and surveyID = sID_ and endDate > CURRENT_TIMESTAMP()
-			) then
-		set stat = -1;
-    elseif exists (
-			select * from surveyVotes where userID = userID_ and surveyID = sID_
-		) then
-        set stat = -2;
-	else
-		insert into surveyVotes(userID, surveyID, answer)
-		values(userID_ , sID_, vote_);
-        set stat = 1;
-	end if;
+    DECLARE rt VARCHAR(32) DEFAULT NULL;
+
+    SELECT responseType INTO rt
+    FROM survey
+    WHERE isActive = 1
+      AND surveyID = sID_
+      AND endDate > CURRENT_TIMESTAMP()
+    LIMIT 1;
+
+    IF rt IS NULL THEN
+        SET stat = -1;
+    ELSEIF rt IN ('SATISFACTION_5', 'LIKERT_5') THEN
+        IF answer_ IS NULL OR answer_ < 1 OR answer_ > 5 THEN
+            SET stat = -3;
+        ELSE
+            INSERT INTO surveyVotes (userID, surveyID, answer, voteTime, updatedAt)
+            VALUES (userID_, sID_, answer_, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON DUPLICATE KEY UPDATE
+                answer = answer_,
+                updatedAt = CURRENT_TIMESTAMP;
+            SET stat = 1;
+        END IF;
+    ELSEIF rt = 'BINARY_NULLABLE' THEN
+        IF answer_ IS NOT NULL AND answer_ NOT IN (0, 1) THEN
+            SET stat = -3;
+        ELSE
+            INSERT INTO surveyVotes (userID, surveyID, answer, voteTime, updatedAt)
+            VALUES (userID_, sID_, answer_, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON DUPLICATE KEY UPDATE
+                answer = answer_,
+                updatedAt = CURRENT_TIMESTAMP;
+            SET stat = 1;
+        END IF;
+    ELSE
+        SET stat = -3;
+    END IF;
 END //
 DELIMITER ;
 

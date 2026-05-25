@@ -36,11 +36,22 @@ export type HomeStackParamList = {
   SurveyDetail: {
     surveyId: number;
     surveyText: string;
+    questionText?: string;
     details: string;
     endDate: string;
+    responseType?: string;
+    topicNameKey?: string | null;
     previewYes: number;
     previewNo: number;
+    previewAvg?: number | null;
     userHasVoted: boolean;
+    userAnswer?: number | null;
+    showResultsLink?: boolean;
+  };
+  SurveyResults: {
+    surveyId: number;
+    surveyText: string;
+    responseType?: string;
   };
   AboutAgora: undefined;
   Profile: undefined;

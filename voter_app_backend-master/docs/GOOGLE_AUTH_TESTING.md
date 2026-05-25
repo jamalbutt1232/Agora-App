@@ -62,25 +62,19 @@ npm run ios
 This means Google Cloud has no **Android** OAuth client matching your installed APK.
 
 1. Print debug certificate fingerprints:
-
-   ```bash
+  ```bash
    cd votingApp-new
    npm run android:google-sha1
-   ```
-
+  ```
    Example debug SHA-1: `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`
-
 2. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → **Create credentials** → **OAuth client ID** → **Android**:
-   - Package name: `com.anonymous.votingApprn`
-   - SHA-1: value from step 1
-
+  - Package name: `com.anonymous.votingApprn`
+  - SHA-1: value from step 1
 3. Keep using the **Web application** client ID in `.env` (not the Android client ID):
-
-   ```env
+  ```env
    EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=....apps.googleusercontent.com
    GOOGLE_WEB_CLIENT_ID=<same value in backend .env>
-   ```
-
+  ```
 4. Wait a few minutes for Google to propagate, then retry **Continue with Google**.
 
 ## Automated tests
@@ -92,16 +86,16 @@ pytest tests/test_google_auth.py tests/test_imports.py -q
 
 ## Checklist
 
-- [ ] Google button opens account selector
-- [ ] App receives `idToken` from SDK (not stored locally)
-- [ ] Only `{ "idToken": "..." }` is sent to `POST /auth/google`
-- [ ] Invalid token → HTTP 401
-- [ ] Unverified Google email → HTTP 401
-- [ ] Existing user → app JWT + `needsProfile` as appropriate
-- [ ] New Google user → JWT + `needsProfile: true`
-- [ ] Complete Profile screen saves age/gender/province/city → home
-- [ ] Email/password login still works
-- [ ] No `.env` files committed
+- Google button opens account selector
+- App receives `idToken` from SDK (not stored locally)
+- Only `{ "idToken": "..." }` is sent to `POST /auth/google`
+- Invalid token → HTTP 401
+- Unverified Google email → HTTP 401
+- Existing user → app JWT + `needsProfile` as appropriate
+- New Google user → JWT + `needsProfile: true`
+- Complete Profile screen saves age/gender/province/city → home
+- Email/password login still works
+- No `.env` files committed
 
 ## curl (invalid token)
 
