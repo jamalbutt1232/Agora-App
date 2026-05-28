@@ -1,0 +1,11 @@
+.env
+.venv/
+.env.example
+.env.production.example
+venv/
+__pycache__/
+*.pyc
+.Python
+docs
+requirements-deploy.txt
+requirements-local.txt

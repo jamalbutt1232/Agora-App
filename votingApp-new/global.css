@@ -1,0 +1,10 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Typography (NativeWind + expo-google-fonts):
+ * - font-body    → IBM Plex Sans Regular
+ * - font-button  → IBM Plex Sans Medium
+ * - font-heading → IBM Plex Sans SemiBold
+ */

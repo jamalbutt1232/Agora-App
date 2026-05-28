@@ -1,0 +1,17 @@
+[Unit]
+Description=VoterApp Stripe RQ worker
+After=network.target redis-server.service mysql.service
+Wants=redis-server.service
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/voterapp
+EnvironmentFile=/var/www/voterapp/.env
+ExecStart=/var/www/voterapp/.venv/bin/python worker.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

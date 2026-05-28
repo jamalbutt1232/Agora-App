@@ -1,0 +1,35 @@
+.card-primary {
+  background-color: #172b4d;
+  color: azure;
+  height: 450px;
+}
+
+.resize-none {
+  resize: none;
+}
+.card-img-top {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+}
+.cursor-clickable:hover {
+  cursor: pointer !important;
+}
+.limited-height {
+  height: 300px !important;
+}
+.limited-width {
+  width: 70% !important;
+}
+
+.person-img {
+  width: 100%;
+  height: 280px;
+  object-fit: cover;
+}
+
+.suggestion-img {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+}

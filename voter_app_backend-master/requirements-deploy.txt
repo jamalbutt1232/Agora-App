@@ -1,0 +1,2 @@
+# Production WSGI server (install with requirements.txt on the VPS).
+gunicorn==23.0.0
