@@ -1,6 +1,5 @@
 import { appAlert } from "../../utils/appAlert";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import axios from "axios";
 
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
+import { AuthSelectField } from "../../components/auth/AuthSelectField";
 import { KeyboardAwareForm } from "../../components/common/KeyboardAwareForm";
 import { ItalyCityPickerField } from "../../components/geo/ItalyCityPickerField";
 import { SkeletonField } from "../../components/skeleton";
@@ -31,6 +31,10 @@ import {
   getAuthNetworkFailureHint,
 } from "../../utils/errorHandler";
 import { validateClaimedAge } from "../../utils/dobSignup";
+import {
+  normalizeSelectValue,
+  sameSelectValue,
+} from "../../utils/selectFieldUtils";
 
 const PRIMARY = colors.primary;
 const CANVAS = "#F5F2FA";
@@ -56,7 +60,7 @@ export function CompleteGoogleProfileScreen() {
   useEffect(() => {
     const list = provincesQ.data;
     if (!list?.length || provinceId) return;
-    setProvinceId(list[0]!.provinceID);
+    setProvinceId(normalizeSelectValue(list[0]!.provinceID));
   }, [provincesQ.data, provinceId]);
 
   const cityOptions = citiesQ.data ?? [];
@@ -66,8 +70,8 @@ export function CompleteGoogleProfileScreen() {
       if (cityId !== "") setCityId("");
       return;
     }
-    if (!cityOptions.some((c) => c.cityID === cityId)) {
-      setCityId(cityOptions[0]!.cityID);
+    if (!cityOptions.some((c) => sameSelectValue(c.cityID, cityId))) {
+      setCityId(normalizeSelectValue(cityOptions[0]!.cityID));
     }
   }, [cityOptions, cityId]);
 
@@ -78,6 +82,15 @@ export function CompleteGoogleProfileScreen() {
         { label: t("signup.genderFemale"), value: "f" },
       ] as const,
     [t],
+  );
+
+  const provinceOptions = useMemo(
+    () =>
+      (provincesQ.data ?? []).map((p) => ({
+        label: p.name,
+        value: normalizeSelectValue(p.provinceID),
+      })),
+    [provincesQ.data],
   );
 
   function runValidation(): boolean {
@@ -157,21 +170,17 @@ export function CompleteGoogleProfileScreen() {
             <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">
               {t("signup.gender")}
             </Text>
-            <AuthFieldShell focusable={false}>
-              <Picker
-                selectedValue={gender}
-                onValueChange={(v) => setGender(String(v))}
-                style={Platform.OS === "ios" ? { height: 160 } : { height: 52 }}
-              >
-                <Picker.Item
-                  label={t("google.selectGender")}
-                  value={GENDER_NONE}
-                />
-                {genders.map((g) => (
-                  <Picker.Item key={g.value} label={g.label} value={g.value} />
-                ))}
-              </Picker>
-            </AuthFieldShell>
+            <AuthSelectField
+              options={[
+                { label: t("google.selectGender"), value: GENDER_NONE },
+                ...genders,
+              ]}
+              value={gender}
+              onChange={(v) => setGender(normalizeSelectValue(v))}
+              placeholder={t("google.selectGender")}
+              modalTitle={t("signup.gender")}
+              accessibilityLabel={t("signup.gender")}
+            />
           </View>
 
           <View className="py-1.5">
@@ -205,24 +214,17 @@ export function CompleteGoogleProfileScreen() {
             {provincesQ.isPending ? (
               <SkeletonField height={Platform.OS === "ios" ? 180 : 52} />
             ) : (
-              <AuthFieldShell focusable={false}>
-                <Picker
-                  selectedValue={provinceId}
-                  onValueChange={(v) => {
-                    setProvinceId(String(v));
-                    setCityId("");
-                  }}
-                  style={Platform.OS === "ios" ? { height: 180 } : { height: 52 }}
-                >
-                  {(provincesQ.data ?? []).map((p) => (
-                    <Picker.Item
-                      key={p.provinceID}
-                      label={p.name}
-                      value={p.provinceID}
-                    />
-                  ))}
-                </Picker>
-              </AuthFieldShell>
+              <AuthSelectField
+                options={provinceOptions}
+                value={provinceId}
+                onChange={(v) => {
+                  setProvinceId(normalizeSelectValue(v));
+                  setCityId("");
+                }}
+                modalTitle={t("signup.province")}
+                accessibilityLabel={t("signup.province")}
+                disabled={provinceOptions.length === 0}
+              />
             )}
           </View>
 
@@ -230,7 +232,7 @@ export function CompleteGoogleProfileScreen() {
             label={t("signup.city")}
             cityOptions={cityOptions}
             cityId={cityId}
-            onChangeCityId={setCityId}
+            onChangeCityId={(id) => setCityId(normalizeSelectValue(id))}
             variant="auth"
             loading={Boolean(provinceId && citiesQ.isFetching && !citiesQ.data?.length)}
           />

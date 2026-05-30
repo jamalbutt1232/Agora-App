@@ -21,6 +21,9 @@ export default {
     showPassword: "Show password",
     hidePassword: "Hide password",
   },
+  google: {
+    signIn: "Sign in with Google",
+  },
   onboarding: {
     headline1: "EVEN THOSE WHO DON'T SHOUT HAVE AN OPINION",
     headline2: "AGORApp'",
@@ -163,6 +166,7 @@ export default {
     golden: "Golden vote",
     voteOkTitle: "Vote recorded",
     votesRemaining: "Votes remaining today: {{count}}",
+    alreadyVotedHint: "You have already submitted your vote.",
     approvalIndexTitle: "Live approval index",
     approvalNoData: "No vote totals yet for this figure.",
     likesShort: "Likes",
@@ -211,6 +215,11 @@ export default {
     countInCityIndex: "Active consultations in your city: {{count}}",
     countIndexLoading: "Loading consultation counts…",
     countIndexUnavailable: "Could not load consultation counts for cities.",
+  },
+  consultationSearch: {
+    header: "Search consultations",
+    placeholder: "Search consultations…",
+    noMatches: "No consultations match your search.",
   },
   surveyList: {
     intro:
@@ -268,12 +277,17 @@ export default {
   surveyResults: {
     header: "Survey results",
     resultsTitle: "Aggregated results",
+    resultsTitleWithCount: "Aggregated results · {{count}} votes",
     viewBreakdown: "View results by area",
     tabMunicipality: "Your city",
     tabRegion: "Your region",
     tabNational: "National",
     hidden: "Results are not visible until you vote or the poll allows early viewing.",
     insufficient: "Not enough responses in this area yet (minimum {{n}}).",
+    insufficientTab:
+      "Not enough responses for this area yet (minimum {{n}}). Try another tab.",
+    noVotesYet: "No votes recorded for this survey yet.",
+    noVotesInTab: "No votes in this area yet.",
     yesPct: "Yes: {{pct}}%",
     noPct: "No: {{pct}}%",
     dontKnowCount: "Don't know: {{count}}",

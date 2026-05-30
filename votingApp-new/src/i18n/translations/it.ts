@@ -21,6 +21,9 @@ export default {
     showPassword: "Mostra password",
     hidePassword: "Nascondi password",
   },
+  google: {
+    signIn: "Accedi con Google",
+  },
   onboarding: {
     headline1: "ANCHE CHI NON URLA PENSA",
     headline2: "AGORApp'",
@@ -167,6 +170,7 @@ export default {
     golden: "Voto d'oro",
     voteOkTitle: "Voto registrato",
     votesRemaining: "Preferenze rimaste oggi: {{count}}",
+    alreadyVotedHint: "Hai già inviato il tuo voto.",
     approvalIndexTitle: "Indice di gradimento (live)",
     approvalNoData: "Nessun totale voti per questo personaggio.",
     likesShort: "Mi piace",
@@ -216,6 +220,11 @@ export default {
     countIndexLoading: "Caricamento conteggi consultazioni…",
     countIndexUnavailable:
       "Impossibile caricare i conteggi consultazioni per città.",
+  },
+  consultationSearch: {
+    header: "Cerca consultazioni",
+    placeholder: "Cerca consultazioni…",
+    noMatches: "Nessuna consultazione corrisponde alla ricerca.",
   },
   surveyList: {
     intro:
@@ -273,12 +282,17 @@ export default {
   surveyResults: {
     header: "Risultati sondaggio",
     resultsTitle: "Risultati aggregati",
+    resultsTitleWithCount: "Risultati aggregati · {{count}} voti",
     viewBreakdown: "Vedi risultati per area",
     tabMunicipality: "Il tuo comune",
     tabRegion: "La tua regione",
     tabNational: "Nazionale",
     hidden: "I risultati non sono visibili finché non voti o il sondaggio consente l'anteprima.",
     insufficient: "Risposte insufficienti in quest'area (minimo {{n}}).",
+    insufficientTab:
+      "Risposte insufficienti per quest'area (minimo {{n}}). Prova un'altra scheda.",
+    noVotesYet: "Nessun voto registrato per questo sondaggio.",
+    noVotesInTab: "Nessun voto in quest'area.",
     yesPct: "Sì: {{pct}}%",
     noPct: "No: {{pct}}%",
     dontKnowCount: "Non so: {{count}}",

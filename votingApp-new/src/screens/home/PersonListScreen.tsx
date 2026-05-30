@@ -24,6 +24,7 @@ import { SkeletonList } from "../../components/skeleton";
 import { usePublicFiguresQuery } from "../../hooks/usePublicFigures";
 import type { HomeStackParamList } from "../../navigation/types";
 import type { PublicFigureListRow } from "../../services/publicFigureService";
+import { figureListKey } from "../../utils/listKeys";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "PersonList">;
 
@@ -132,7 +133,9 @@ export function PersonListScreen() {
       </View>
       <FlatList
         data={list}
-        keyExtractor={(item) => String(item.figureID)}
+        keyExtractor={(item, index) =>
+          figureListKey(item as Record<string, unknown>, index)
+        }
         renderItem={renderItem}
         refreshing={isFetching}
         onRefresh={() => void refetch()}

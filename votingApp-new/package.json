@@ -17,7 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "postinstall": "powershell -ExecutionPolicy Bypass -File ./scripts/patch-ndk-link.ps1"
+    "postinstall": "node ./scripts/postinstall.js"
   },
   "dependencies": {
     "@expo-google-fonts/ibm-plex-sans": "^0.4.1",

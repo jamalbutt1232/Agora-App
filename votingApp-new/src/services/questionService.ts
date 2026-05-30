@@ -1,7 +1,37 @@
 import { apiRoutes } from "../constants/apiRoutes";
+import { fieldValue, questionRowId } from "../utils/listKeys";
 import { useAuthStore } from "../store/authStore";
 
 import { postUserForm } from "./userFormPost";
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+/** Map API aliases to stable `questionPollID` + text fields for list/detail. */
+export function normalizeQuestionRow(raw: unknown): QuestionListRow {
+  const row = isRecord(raw) ? raw : {};
+  const questionPollID = questionRowId(row) ?? undefined;
+  const text = String(
+    fieldValue(row, ["QuestionText", "questionText", "qText"]) ?? "",
+  );
+  return {
+    ...row,
+    questionPollID,
+    QuestionText: text,
+    picture: (fieldValue(row, ["picture", "Picture"]) as string | null) ?? null,
+    creationdate: String(fieldValue(row, ["creationdate", "creationDate"]) ?? ""),
+    endDate: String(fieldValue(row, ["endDate", "EndDate"]) ?? ""),
+    details: (fieldValue(row, ["details", "Details"]) as string | null) ?? null,
+  };
+}
+
+function normalizeQuestionList(raw: unknown): QuestionListRow[] {
+  if (!Array.isArray(raw)) {
+    throw new Error("Unexpected questions response");
+  }
+  return raw.map(normalizeQuestionRow);
+}
 
 export type QuestionVoteFrequencyRow = {
   answer: boolean | number | string;
@@ -9,7 +39,9 @@ export type QuestionVoteFrequencyRow = {
 };
 
 export type QuestionListRow = {
-  questionPollID: number;
+  questionPollID?: number;
+  questionID?: number;
+  qID?: number;
   QuestionText: string;
   picture?: string | null;
   creationdate?: string;
@@ -37,20 +69,14 @@ export async function fetchAllQuestions(): Promise<QuestionListRow[]> {
   const raw = await postUserForm(apiRoutes.user.getAllQuestions, {
     userID: requireUserId(),
   });
-  if (!Array.isArray(raw)) {
-    throw new Error("Unexpected response for getAllQuestions");
-  }
-  return raw as QuestionListRow[];
+  return normalizeQuestionList(raw);
 }
 
 export async function fetchQuestionsByCity(cityID: string | number) {
   const raw = await postUserForm(apiRoutes.user.getQuestionByCity, {
     cityID: String(cityID),
   });
-  if (!Array.isArray(raw)) {
-    throw new Error("Unexpected response for getQuestionByCity");
-  }
-  return raw as QuestionListRow[];
+  return normalizeQuestionList(raw);
 }
 
 /** Per-city consultation counts (`POST /user/questionsInCityCount` — empty form body). */
@@ -62,6 +88,15 @@ export async function fetchQuestionsInCityCount(): Promise<
     throw new Error("Unexpected response for questionsInCityCount");
   }
   return raw as QuestionCityCountRow[];
+}
+
+/** Whether the signed-in user already answered this consultation row. */
+export function questionUserHasVoted(row: QuestionListRow | undefined): boolean {
+  if (!row) return false;
+  const a = row.answer;
+  if (a === 1 || a === true || a === "1") return true;
+  if (a === 0 || a === false || a === "0") return true;
+  return false;
 }
 
 export async function voteOnQuestion(input: {

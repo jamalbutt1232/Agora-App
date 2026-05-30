@@ -32,6 +32,7 @@ import {
   surveyUserRating,
   surveyVoteCounts,
 } from "../../services/surveyService";
+import { surveyListKey, surveyRowId } from "../../utils/listKeys";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "SurveysList">;
 
@@ -66,12 +67,14 @@ export function SurveysListScreen() {
   }, [data]);
 
   function openSurvey(item: SurveyListRow) {
+    const surveyId = surveyRowId(item as Record<string, unknown>);
+    if (surveyId == null) return;
     const rt = item.responseType ?? "BINARY_NULLABLE";
     const voted = surveyUserHasVoted(item);
     const counts = surveyVoteCounts(item);
     const scale = surveyScaleStats(item);
     navigation.navigate("SurveyDetail", {
-      surveyId: Number(item.surveyID),
+      surveyId,
       surveyText: item.surveyText,
       questionText: item.questionText ?? item.surveyText,
       details: item.details ?? "",
@@ -134,7 +137,9 @@ export function SurveysListScreen() {
       />
       <FlatList
         data={sorted}
-        keyExtractor={(item) => String(item.surveyID)}
+        keyExtractor={(item, index) =>
+          surveyListKey(item as Record<string, unknown>, index)
+        }
         contentContainerStyle={
           sorted.length === 0
             ? { flexGrow: 1, paddingBottom: 24 }

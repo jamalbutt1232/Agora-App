@@ -29,6 +29,7 @@ import { useHomeDbStats } from "../../hooks/useHomeDbStats";
 import { usePublicFiguresQuery } from "../../hooks/usePublicFigures";
 import { HomeDrawer } from "../../navigation/HomeDrawer";
 import type { HomeStackParamList } from "../../navigation/types";
+import { figureListKey } from "../../utils/listKeys";
 
 const PRIMARY = colors.primary;
 
@@ -312,9 +313,9 @@ export function HomeScreen() {
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View className="flex-row gap-3 pb-1">
-                    {figuresQ.data.slice(0, 16).map((f) => (
+                    {figuresQ.data.slice(0, 16).map((f, index) => (
                       <Pressable
-                        key={f.figureID}
+                        key={figureListKey(f as Record<string, unknown>, index)}
                         onPress={() =>
                           navigation.navigate("PublicFigureDetail", {
                             figureId: f.figureID,

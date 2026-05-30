@@ -23,7 +23,6 @@ type HomeNav = NativeStackNavigationProp<HomeStackParamList>;
 
 type StubDrawerKey =
   | "classifica"
-  | "ricerca"
   | "scadenza"
   | "preferiti"
   | "richiesta"
@@ -31,11 +30,12 @@ type StubDrawerKey =
 
 type DrawerRow =
   | { key: StubDrawerKey; icon: keyof typeof MaterialIcons.glyphMap; kind: "stub" }
+  | { key: "ricerca"; icon: "search"; kind: "search" }
   | { key: "esci"; icon: "power-settings-new"; kind: "logout" };
 
 const MENU_ROWS: DrawerRow[] = [
   { key: "classifica", icon: "emoji-events", kind: "stub" },
-  { key: "ricerca", icon: "search", kind: "stub" },
+  { key: "ricerca", icon: "search", kind: "search" },
   { key: "scadenza", icon: "schedule", kind: "stub" },
   { key: "preferiti", icon: "favorite", kind: "stub" },
   { key: "richiesta", icon: "person-add", kind: "stub" },
@@ -106,6 +106,10 @@ export function HomeDrawer({ visible, onClose }: Props) {
 
   function onRowPress(row: DrawerRow) {
     onClose();
+    if (row.kind === "search") {
+      navigation.navigate("ConsultationSearch");
+      return;
+    }
     if (row.kind === "stub") {
       navigation.navigate("Stub", {
         title: t(`drawer.${row.key}`),

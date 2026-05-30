@@ -1,8 +1,7 @@
 import { appAlert } from "../../utils/appAlert";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import { useNavigation } from "@react-navigation/native";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -18,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AvatarImage } from "../../components/common/AvatarImage";
 import { KeyboardAwareForm } from "../../components/common/KeyboardAwareForm";
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
+import { AuthSelectField } from "../../components/auth/AuthSelectField";
 import { ItalyCityPickerField } from "../../components/geo/ItalyCityPickerField";
 import { SkeletonField } from "../../components/skeleton";
 import { PrimaryCta } from "../../components/ui/PrimaryCta";
@@ -37,6 +37,10 @@ import { useAuthStore } from "../../store/authStore";
 import { validateClaimedAge } from "../../utils/dobSignup";
 import { isRemoteImageUri } from "../../utils/imageUri";
 import { pickProfileImageFromLibrary } from "../../utils/profileImagePicker";
+import {
+  normalizeSelectValue,
+  sameSelectValue,
+} from "../../utils/selectFieldUtils";
 
 type FieldErrors = Partial<Record<"name" | "age" | "city", string | undefined>>;
 
@@ -55,10 +59,14 @@ export function EditProfileScreen() {
     session?.cId ?? "",
     Boolean(session?.cId?.trim()),
   );
+  const sessionCityId = normalizeSelectValue(session?.cId ?? "");
   const [provinceId, setProvinceId] = useState("");
-  const [cityId, setCityId] = useState(session?.cId ?? "");
+  const [cityId, setCityId] = useState(sessionCityId);
+  const [provinceUserChanged, setProvinceUserChanged] = useState(false);
   const [name, setName] = useState(session?.uName ?? "");
-  const [gender, setGender] = useState(session?.gender === "f" ? "f" : "m");
+  const [gender, setGender] = useState(
+    normalizeSelectValue(session?.gender === "f" ? "f" : "m"),
+  );
   const [age, setAge] = useState(session?.age ?? "");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [photoPreviewUri, setPhotoPreviewUri] = useState<string | null>(null);
@@ -71,33 +79,68 @@ export function EditProfileScreen() {
     const plist = provincesQ.data;
     if (!plist?.length) return;
     if (provinceId !== "") return;
-    if (session?.cId?.trim() && cityDetailQ.isPending) return;
+    if (sessionCityId && cityDetailQ.isPending) return;
     const fromCity = cityDetailQ.data?.provinceID;
-    const pid =
-      fromCity && plist.some((p) => p.provinceID === fromCity)
-        ? fromCity
-        : plist[0]!.provinceID;
-    setProvinceId(pid);
+    if (
+      fromCity &&
+      plist.some((p) => sameSelectValue(p.provinceID, fromCity))
+    ) {
+      setProvinceId(normalizeSelectValue(fromCity));
+      return;
+    }
+    if (!sessionCityId) {
+      setProvinceId(normalizeSelectValue(plist[0]!.provinceID));
+    }
   }, [
     provincesQ.data,
-    session?.cId,
+    sessionCityId,
     cityDetailQ.isPending,
     cityDetailQ.data,
     provinceId,
   ]);
 
   useEffect(() => {
+    if (provinceUserChanged) return;
+    if (!sessionCityId || cityOptions.length === 0) return;
+    if (cityOptions.some((c) => sameSelectValue(c.cityID, sessionCityId))) {
+      if (!sameSelectValue(cityId, sessionCityId)) {
+        setCityId(sessionCityId);
+      }
+    }
+  }, [cityOptions, sessionCityId, cityId, provinceUserChanged]);
+
+  useEffect(() => {
+    if (!provinceUserChanged) return;
     if (cityOptions.length === 0) {
       if (cityId !== "") setCityId("");
       return;
     }
-    if (!cityOptions.some((c) => c.cityID === cityId)) {
-      setCityId(cityOptions[0]!.cityID);
+    if (!cityOptions.some((c) => sameSelectValue(c.cityID, cityId))) {
+      setCityId(normalizeSelectValue(cityOptions[0]!.cityID));
     }
-  }, [cityOptions, cityId]);
+  }, [cityOptions, cityId, provinceUserChanged]);
+
+  const genderOptions = useMemo(
+    () => [
+      { label: t("signup.genderMale"), value: "m" },
+      { label: t("signup.genderFemale"), value: "f" },
+    ],
+    [t],
+  );
+
+  const provinceOptions = useMemo(
+    () =>
+      (provincesQ.data ?? []).map((p) => ({
+        label: p.name,
+        value: normalizeSelectValue(p.provinceID),
+      })),
+    [provincesQ.data],
+  );
 
   function onProvinceChange(nextProvinceId: string) {
-    setProvinceId(nextProvinceId);
+    setProvinceUserChanged(true);
+    setProvinceId(normalizeSelectValue(nextProvinceId));
+    setCityId("");
   }
 
   function runValidation(): boolean {
@@ -314,16 +357,13 @@ export function EditProfileScreen() {
             <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">
               {t("signup.gender")}
             </Text>
-            <AuthFieldShell focusable={false}>
-              <Picker
-                selectedValue={gender}
-                onValueChange={(v) => setGender(String(v))}
-                style={Platform.OS === "ios" ? { height: 160 } : { height: 52 }}
-              >
-                <Picker.Item label={t("signup.genderMale")} value="m" />
-                <Picker.Item label={t("signup.genderFemale")} value="f" />
-              </Picker>
-            </AuthFieldShell>
+            <AuthSelectField
+              options={genderOptions}
+              value={gender}
+              onChange={(v) => setGender(normalizeSelectValue(v))}
+              modalTitle={t("signup.gender")}
+              accessibilityLabel={t("signup.gender")}
+            />
           </View>
 
           <View className="py-1.5">
@@ -362,21 +402,14 @@ export function EditProfileScreen() {
             {provincesQ.isPending ? (
               <SkeletonField height={Platform.OS === "ios" ? 180 : 52} />
             ) : (
-              <AuthFieldShell focusable={false}>
-                <Picker
-                  selectedValue={provinceId}
-                  onValueChange={(v) => onProvinceChange(String(v))}
-                  style={Platform.OS === "ios" ? { height: 180 } : { height: 52 }}
-                >
-                  {(provincesQ.data ?? []).map((p) => (
-                    <Picker.Item
-                      key={p.provinceID}
-                      label={p.name}
-                      value={p.provinceID}
-                    />
-                  ))}
-                </Picker>
-              </AuthFieldShell>
+              <AuthSelectField
+                options={provinceOptions}
+                value={provinceId}
+                onChange={onProvinceChange}
+                modalTitle={t("signup.province")}
+                accessibilityLabel={t("signup.province")}
+                disabled={provinceOptions.length === 0}
+              />
             )}
           </View>
 
@@ -385,7 +418,7 @@ export function EditProfileScreen() {
             cityOptions={cityOptions}
             cityId={cityId}
             onChangeCityId={(id) => {
-              setCityId(id);
+              setCityId(normalizeSelectValue(id));
               if (fieldErrors.city) {
                 setFieldErrors((e) => ({ ...e, city: undefined }));
               }

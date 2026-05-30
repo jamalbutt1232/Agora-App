@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { colors } from "../constants/colors";
 import { fontFamily } from "../constants/fonts";
 import { AboutAgoraScreen } from "../screens/home/AboutAgoraScreen";
+import { ConsultationSearchScreen } from "../screens/home/ConsultationSearchScreen";
 import { GenericStubScreen } from "../screens/home/GenericStubScreen";
 import { EditProfileScreen } from "../screens/home/EditProfileScreen";
 import { HomeScreen } from "../screens/home/HomeScreen";
@@ -15,6 +16,7 @@ import { PublicFigureDetailScreen } from "../screens/publicFigures/PublicFigureD
 import { SurveysListScreen } from "../screens/home/SurveysListScreen";
 import { SurveyDetailScreen } from "../screens/home/SurveyDetailScreen";
 import { SurveyResultsScreen } from "../screens/home/SurveyResultsScreen";
+import { surveyNavTitle } from "../utils/surveyDisplay";
 import type { HomeStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -49,6 +51,11 @@ export function HomeStackNavigator() {
         options={{ title: t("nav.consultations") }}
       />
       <Stack.Screen
+        name="ConsultationSearch"
+        component={ConsultationSearchScreen}
+        options={{ title: t("consultationSearch.header") }}
+      />
+      <Stack.Screen
         name="QuestionDetail"
         component={QuestionDetailScreen}
         options={({ route }) => ({
@@ -64,10 +71,11 @@ export function HomeStackNavigator() {
         name="SurveyDetail"
         component={SurveyDetailScreen}
         options={({ route }) => ({
-          title:
-            route.params.surveyText.length > 28
-              ? `${route.params.surveyText.slice(0, 26)}…`
-              : route.params.surveyText,
+          title: surveyNavTitle(t, {
+            surveyText: route.params.surveyText,
+            questionText: route.params.questionText,
+            topicNameKey: route.params.topicNameKey,
+          }),
         })}
       />
       <Stack.Screen

@@ -23,6 +23,7 @@ export type HomeStackParamList = {
     name?: string;
     designation?: string | null;
   };
+  ConsultationSearch: undefined;
   QuestionsList: undefined;
   QuestionDetail: {
     questionId: number;
@@ -31,6 +32,7 @@ export type HomeStackParamList = {
     details?: string | null;
     endDate?: string;
     picture?: string | null;
+    userHasVoted?: boolean;
   };
   SurveysList: undefined;
   SurveyDetail: {
@@ -51,6 +53,8 @@ export type HomeStackParamList = {
   SurveyResults: {
     surveyId: number;
     surveyText: string;
+    questionText?: string | null;
+    topicNameKey?: string | null;
     responseType?: string;
   };
   AboutAgora: undefined;

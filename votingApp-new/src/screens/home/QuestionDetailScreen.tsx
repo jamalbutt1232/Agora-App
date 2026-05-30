@@ -3,7 +3,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -25,12 +25,15 @@ import {
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
 import type { HomeStackParamList } from "../../navigation/types";
+import { useQuestionsByCityQuery } from "../../hooks/useQuestionsList";
 import {
   fetchQuestionVotes,
+  questionUserHasVoted,
   voteOnQuestion,
   type QuestionVoteFrequencyRow,
 } from "../../services/questionService";
 import { isRemoteImageUri } from "../../utils/imageUri";
+import { questionRowId } from "../../utils/listKeys";
 
 type R = RouteProp<HomeStackParamList, "QuestionDetail">;
 
@@ -79,7 +82,26 @@ export function QuestionDetailScreen() {
 
   const questionText =
     params.questionText?.trim() || t("questionDetail.headerFallback");
-  const [hasVoted, setHasVoted] = useState(false);
+  const listQ = useQuestionsByCityQuery();
+  const listRow = useMemo(
+    () =>
+      listQ.data?.find((row) => {
+        const id =
+          row.questionPollID ??
+          questionRowId(row as Record<string, unknown>);
+        return id === params.questionId;
+      }),
+    [listQ.data, params.questionId],
+  );
+  const [hasVoted, setHasVoted] = useState(
+    () => params.userHasVoted === true || questionUserHasVoted(listRow),
+  );
+
+  useEffect(() => {
+    if (params.userHasVoted || questionUserHasVoted(listRow)) {
+      setHasVoted(true);
+    }
+  }, [listRow, params.userHasVoted]);
 
   const active = useMemo(
     () => isConsultationActive(params.endDate),

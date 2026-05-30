@@ -6,7 +6,7 @@ import os
 from logic.survey_response_types import BINARY_NULLABLE, SCALE_TYPES, normalize_response_type
 
 _HIDDEN = "hidden"
-MIN_BUCKET_SIZE = max(1, int(os.environ.get("SURVEY_MIN_BUCKET_SIZE", "5")))
+MIN_BUCKET_SIZE = max(1, int(os.environ.get("SURVEY_MIN_BUCKET_SIZE", "1")))
 
 
 def _mask_bucket(bucket: dict | None, min_size: int = MIN_BUCKET_SIZE) -> dict | None:

@@ -26,9 +26,12 @@ import {
 import type { HomeStackParamList } from "../../navigation/types";
 import {
   consultationCountForCity,
+  questionUserHasVoted,
   type QuestionListRow,
 } from "../../services/questionService";
 import { useAuthStore } from "../../store/authStore";
+import { appAlert } from "../../utils/appAlert";
+import { questionListKey, questionRowId } from "../../utils/listKeys";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "QuestionsList">;
 
@@ -142,17 +145,24 @@ export function QuestionsListScreen() {
   const list = listQ.data ?? [];
 
   function openQuestion(item: QuestionListRow) {
+    const qId =
+      item.questionPollID ??
+      questionRowId(item as Record<string, unknown>);
+    if (qId == null) {
+      appAlert(t("common.errorTitle"), t("common.tryLater"));
+      return;
+    }
+    const text = item.QuestionText?.trim() || t("questionDetail.headerFallback");
     const title =
-      item.QuestionText.length > 42
-        ? `${item.QuestionText.slice(0, 40)}…`
-        : item.QuestionText;
+      text.length > 42 ? `${text.slice(0, 40)}…` : text;
     navigation.navigate("QuestionDetail", {
-      questionId: item.questionPollID,
+      questionId: qId,
       title,
-      questionText: item.QuestionText,
+      questionText: text,
       details: item.details ?? undefined,
       endDate: item.endDate,
       picture: item.picture ?? undefined,
+      userHasVoted: questionUserHasVoted(item),
     });
   }
 
@@ -173,7 +183,9 @@ export function QuestionsListScreen() {
       />
       <FlatList
         data={list}
-        keyExtractor={(item) => String(item.questionPollID)}
+        keyExtractor={(item, index) =>
+          questionListKey(item as Record<string, unknown>, index)
+        }
         contentContainerStyle={
           list.length === 0
             ? { flexGrow: 1, paddingBottom: 24 }

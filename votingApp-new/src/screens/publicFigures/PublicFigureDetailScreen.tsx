@@ -3,7 +3,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -26,6 +26,7 @@ import {
   APP_INK_MUTED,
   APP_PRIMARY,
   APP_SURFACE_LAVENDER} from "../../constants/appTheme";
+import { usePublicFiguresQuery } from "../../hooks/usePublicFigures";
 import type { HomeStackParamList } from "../../navigation/types";
 import {
   fetchLikesDislikesRanking,
@@ -34,6 +35,7 @@ import {
   fetchPublicFigureVotes,
   voteOnPublicFigure} from "../../services/publicFigureService";
 import { trendRowsToMerged, voteTallies } from "../../utils/publicFigureCharts";
+import { publicFigureHasVoted } from "../../utils/publicFigureVoteState";
 
 type R = RouteProp<HomeStackParamList, "PublicFigureDetail">;
 
@@ -98,6 +100,18 @@ export function PublicFigureDetailScreen() {
   const { figureId, name, designation } = params;
   const displayName = name?.trim() || t("figureDetail.headerFallback");
   const qc = useQueryClient();
+  const figuresQ = usePublicFiguresQuery();
+  const listRow = useMemo(
+    () => figuresQ.data?.find((f) => f.figureID === figureId),
+    [figuresQ.data, figureId],
+  );
+  const [hasVoted, setHasVoted] = useState(() => publicFigureHasVoted(listRow));
+
+  useEffect(() => {
+    if (publicFigureHasVoted(listRow)) {
+      setHasVoted(true);
+    }
+  }, [listRow]);
 
   const detailQ = useQuery({
     queryKey: ["publicFigure", figureId],
@@ -132,6 +146,7 @@ export function PublicFigureDetailScreen() {
         t("figureDetail.voteOkTitle"),
         [data.message, left].filter(Boolean).join("\n"),
       );
+      setHasVoted(true);
       void qc.invalidateQueries({ queryKey: ["publicFigures"] });
       void qc.invalidateQueries({ queryKey: ["pfVotes", figureId] });
       void qc.invalidateQueries({ queryKey: ["pfTrend", figureId] });
@@ -157,8 +172,11 @@ export function PublicFigureDetailScreen() {
   );
 
   function castVote(vote: 0 | 1, goldenVote: 0 | 1) {
+    if (hasVoted) return;
     voteMut.mutate({ figureID: figureId, vote, goldenVote });
   }
+
+  const voteDisabled = hasVoted || voteMut.isPending;
 
   const chartsLoading =
     votesQ.isPending || trendQ.isPending || rankQ.isPending;
@@ -216,11 +234,12 @@ export function PublicFigureDetailScreen() {
         <View className="gap-2.5 px-3 py-3">
           <Pressable
             onPress={() => castVote(1, 0)}
-            disabled={voteMut.isPending}
+            disabled={voteDisabled}
             className="flex-row items-center justify-center rounded-[12px] border py-3 active:opacity-90"
             style={{
               borderColor: `${APP_PRIMARY}35`,
               backgroundColor: APP_SURFACE_LAVENDER,
+              opacity: voteDisabled ? 0.5 : 1,
             }}
           >
             <MaterialIcons name="thumb-up" size={22} color={APP_PRIMARY} />
@@ -233,8 +252,9 @@ export function PublicFigureDetailScreen() {
           </Pressable>
           <Pressable
             onPress={() => castVote(0, 0)}
-            disabled={voteMut.isPending}
+            disabled={voteDisabled}
             className="flex-row items-center justify-center rounded-[12px] border border-red-200 bg-red-50 py-3 active:opacity-90"
+            style={{ opacity: voteDisabled ? 0.5 : 1 }}
           >
             <MaterialIcons name="thumb-down" size={22} color="#b91c1c" />
             <Text className="ml-2 text-[15px] font-heading text-red-800">
@@ -243,8 +263,9 @@ export function PublicFigureDetailScreen() {
           </Pressable>
           <Pressable
             onPress={() => castVote(1, 1)}
-            disabled={voteMut.isPending}
+            disabled={voteDisabled}
             className="flex-row items-center justify-center rounded-[12px] border border-amber-300 bg-amber-50 py-3 active:opacity-90"
+            style={{ opacity: voteDisabled ? 0.5 : 1 }}
           >
             <MaterialIcons name="star" size={22} color="#d97706" />
             <Text className="ml-2 text-[15px] font-heading text-amber-900">
@@ -252,6 +273,21 @@ export function PublicFigureDetailScreen() {
             </Text>
           </Pressable>
         </View>
+        {hasVoted ? (
+          <View className="px-3 pb-3">
+            <View
+              className="rounded-[10px] px-3 py-2.5"
+              style={{ backgroundColor: APP_SURFACE_LAVENDER }}
+            >
+              <Text
+                className="text-center text-sm leading-5"
+                style={{ color: APP_PRIMARY }}
+              >
+                {t("figureDetail.alreadyVotedHint")}
+              </Text>
+            </View>
+          </View>
+        ) : null}
         {voteMut.isPending ? (
           <View className="items-center pb-3">
             <ActivityIndicator color={APP_PRIMARY} />

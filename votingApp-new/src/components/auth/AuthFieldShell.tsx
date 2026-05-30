@@ -30,12 +30,15 @@ function enhanceTextInputs(
   onFocus: () => void,
   onBlur: () => void,
 ): ReactNode {
-  return Children.map(node, (child) => {
+  return Children.map(node, (child, index) => {
     if (!isValidElement(child)) return child;
+
+    const key = child.key ?? `auth-field-${index}`;
 
     if (child.type === TextInput) {
       const input = child as ReactElement<TextInputProps>;
       return cloneElement(input, {
+        key,
         ...authTextInputFocusProps,
         onFocus: (e) => {
           input.props.onFocus?.(e);
@@ -51,11 +54,12 @@ function enhanceTextInputs(
     const props = child.props as { children?: ReactNode };
     if (props.children != null) {
       return cloneElement(child, {
+        key,
         children: enhanceTextInputs(props.children, onFocus, onBlur),
       } as { children: ReactNode });
     }
 
-    return child;
+    return cloneElement(child, { key });
   });
 }
 

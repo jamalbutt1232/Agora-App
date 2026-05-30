@@ -1,6 +1,5 @@
 import { appAlert } from "../../utils/appAlert";
 import { MaterialIcons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useMemo, useState } from "react";
@@ -19,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import axios from "axios";
 
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
+import { AuthSelectField } from "../../components/auth/AuthSelectField";
 import { KeyboardAwareForm } from "../../components/common/KeyboardAwareForm";
 import { SkeletonField } from "../../components/skeleton";
 import { PrimaryCta } from "../../components/ui/PrimaryCta";
@@ -41,6 +41,10 @@ import {
   getAuthNetworkFailureHint,
 } from "../../utils/errorHandler";
 import { dobIsoFromClaimedAge, validateClaimedAge } from "../../utils/dobSignup";
+import {
+  normalizeSelectValue,
+  sameSelectValue,
+} from "../../utils/selectFieldUtils";
 
 /** Sign-up: province/city lists from `POST /auth/provinces` and `/auth/cities`. */
 const LOGO_ICON = require("../../assets/logos/logo-icon.png");
@@ -100,7 +104,7 @@ export function SignupScreen() {
   useEffect(() => {
     const list = provincesQ.data;
     if (!list?.length || provinceId) return;
-    setProvinceId(list[0]!.provinceID);
+    setProvinceId(normalizeSelectValue(list[0]!.provinceID));
   }, [provincesQ.data, provinceId]);
 
   const cityOptions = citiesQ.data ?? [];
@@ -110,8 +114,8 @@ export function SignupScreen() {
       if (cityId !== "") setCityId("");
       return;
     }
-    if (!cityOptions.some((c) => c.cityID === cityId)) {
-      setCityId(cityOptions[0]!.cityID);
+    if (!cityOptions.some((c) => sameSelectValue(c.cityID, cityId))) {
+      setCityId(normalizeSelectValue(cityOptions[0]!.cityID));
     }
   }, [cityOptions, cityId]);
 
@@ -125,8 +129,18 @@ export function SignupScreen() {
     [t],
   );
 
+  const provinceOptions = useMemo(
+    () =>
+      (provincesQ.data ?? []).map((p) => ({
+        label: p.name,
+        value: normalizeSelectValue(p.provinceID),
+      })),
+    [provincesQ.data],
+  );
+
   function onProvinceChange(nextProvinceId: string) {
-    setProvinceId(nextProvinceId);
+    setProvinceId(normalizeSelectValue(nextProvinceId));
+    setCityId("");
   }
 
   function runValidation(): boolean {
@@ -241,6 +255,9 @@ export function SignupScreen() {
     <KeyboardAwareForm
       style={{ backgroundColor: CANVAS }}
       scrollStyle={{ backgroundColor: CANVAS }}
+      contentContainerStyle={{ paddingBottom: insets.bottom + 48 }}
+      extraBottomPadding={88}
+      stackHeaderOffset
     >
         <View
           pointerEvents="none"
@@ -374,17 +391,13 @@ export function SignupScreen() {
 
           <View className="py-1.5">
             <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">{t("signup.gender")}</Text>
-            <AuthFieldShell focusable={false}>
-              <Picker
-                selectedValue={gender}
-                onValueChange={(v) => setGender(String(v))}
-                style={Platform.OS === "ios" ? { height: 160 } : { height: 52 }}
-              >
-                {genders.map((g) => (
-                  <Picker.Item key={g.value} label={g.label} value={g.value} />
-                ))}
-              </Picker>
-            </AuthFieldShell>
+            <AuthSelectField
+              options={genders}
+              value={gender}
+              onChange={(v) => setGender(normalizeSelectValue(v))}
+              modalTitle={t("signup.gender")}
+              accessibilityLabel={t("signup.gender")}
+            />
           </View>
 
           <View className="py-1.5">
@@ -438,21 +451,14 @@ export function SignupScreen() {
                 </Pressable>
               </AuthFieldShell>
             ) : (
-              <AuthFieldShell focusable={false}>
-                <Picker
-                  selectedValue={provinceId}
-                  onValueChange={(v) => onProvinceChange(String(v))}
-                  style={Platform.OS === "ios" ? { height: 180 } : { height: 52 }}
-                >
-                  {(provincesQ.data ?? []).map((p) => (
-                    <Picker.Item
-                      key={p.provinceID}
-                      label={p.name}
-                      value={p.provinceID}
-                    />
-                  ))}
-                </Picker>
-              </AuthFieldShell>
+              <AuthSelectField
+                options={provinceOptions}
+                value={provinceId}
+                onChange={onProvinceChange}
+                modalTitle={t("signup.province")}
+                accessibilityLabel={t("signup.province")}
+                disabled={provinceOptions.length === 0}
+              />
             )}
           </View>
 
@@ -460,7 +466,7 @@ export function SignupScreen() {
             label={t("signup.city")}
             cityOptions={cityOptions}
             cityId={cityId}
-            onChangeCityId={setCityId}
+            onChangeCityId={(id) => setCityId(normalizeSelectValue(id))}
             variant="auth"
             loading={Boolean(provinceId && citiesQ.isFetching && !citiesQ.data?.length)}
           />
@@ -518,6 +524,7 @@ export function SignupScreen() {
             loading={googleMutation.isPending}
             disabled={signupMutation.isPending}
           />
+          <View style={{ height: insets.bottom + 32 }} />
           </View>
         </View>
     </KeyboardAwareForm>

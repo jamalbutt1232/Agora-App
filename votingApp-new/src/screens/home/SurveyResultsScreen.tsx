@@ -17,13 +17,20 @@ import {
   fetchSurveyResults,
   type SurveyResultsBucket,
 } from "../../services/surveyService";
+import { surveyDisplayTitle } from "../../utils/surveyDisplay";
 import { isScaleResponseType } from "../../types/surveyResponses";
 
 type R = RouteProp<HomeStackParamList, "SurveyResults">;
 type TabKey = "municipality" | "region" | "national";
 
-function bucketVisible(b: SurveyResultsBucket | null | undefined): boolean {
-  return Boolean(b && !b.hidden);
+function bucketHasData(b: SurveyResultsBucket | null | undefined): boolean {
+  if (!b || b.hidden) return false;
+  return (b.response_count ?? 0) > 0;
+}
+
+function bucketVoteCount(b: SurveyResultsBucket | null | undefined): number {
+  if (!b) return 0;
+  return Number(b.response_count) || 0;
 }
 
 function ScaleResults({ bucket }: { bucket: SurveyResultsBucket }) {
@@ -106,34 +113,18 @@ export function SurveyResultsScreen() {
   });
 
   const tabs = useMemo(
-    (): { key: TabKey; label: string; enabled: boolean }[] => [
-      {
-        key: "municipality",
-        label: t("surveyResults.tabMunicipality"),
-        enabled: bucketVisible(data?.municipality),
-      },
-      {
-        key: "region",
-        label: t("surveyResults.tabRegion"),
-        enabled: bucketVisible(data?.region),
-      },
-      {
-        key: "national",
-        label: t("surveyResults.tabNational"),
-        enabled: bucketVisible(data?.national),
-      },
+    (): { key: TabKey; label: string }[] => [
+      { key: "municipality", label: t("surveyResults.tabMunicipality") },
+      { key: "region", label: t("surveyResults.tabRegion") },
+      { key: "national", label: t("surveyResults.tabNational") },
     ],
-    [data, t],
+    [t],
   );
 
-  const activeTab = tabs.find((x) => x.key === tab)?.enabled
-    ? tab
-    : tabs.find((x) => x.enabled)?.key ?? "national";
-
   const bucket =
-    activeTab === "municipality"
+    tab === "municipality"
       ? data?.municipality
-      : activeTab === "region"
+      : tab === "region"
         ? data?.region
         : data?.national;
 
@@ -171,12 +162,23 @@ export function SurveyResultsScreen() {
     );
   }
 
-  const anyVisible = tabs.some((x) => x.enabled);
+  const anyVisible =
+    bucketHasData(data.municipality) ||
+    bucketHasData(data.region) ||
+    bucketHasData(data.national);
+
+  const questionTitle = surveyDisplayTitle(t, {
+    surveyText: params.surveyText,
+    questionText: params.questionText,
+    topicNameKey: params.topicNameKey,
+  });
+
+  const tabVoteCount = bucketVoteCount(bucket);
 
   return (
     <DetailScreenLayout paddingBottom={32}>
       <Text className="mb-3 text-lg font-heading text-neutral-900">
-        {params.surveyText}
+        {questionTitle}
       </Text>
 
       <View className="mb-4 flex-row rounded-[12px] p-1" style={APP_CARD_SHELL}>
@@ -184,18 +186,15 @@ export function SurveyResultsScreen() {
           <Pressable
             key={item.key}
             onPress={() => setTab(item.key)}
-            disabled={!item.enabled}
             className="flex-1 rounded-[10px] py-2.5"
             style={{
-              backgroundColor:
-                activeTab === item.key ? APP_PRIMARY : "transparent",
-              opacity: item.enabled ? 1 : 0.4,
+              backgroundColor: tab === item.key ? APP_PRIMARY : "transparent",
             }}
           >
             <Text
               className="text-center text-xs font-semibold"
               style={{
-                color: activeTab === item.key ? "#fff" : APP_INK_MUTED,
+                color: tab === item.key ? "#fff" : APP_INK_MUTED,
               }}
             >
               {item.label}
@@ -205,10 +204,20 @@ export function SurveyResultsScreen() {
       </View>
 
       <View className="overflow-hidden" style={APP_CARD_SHELL}>
-        <CardSectionHeader title={t("surveyResults.resultsTitle")} />
-        {!anyVisible || !bucketVisible(bucket) ? (
+        <CardSectionHeader
+          title={
+            tabVoteCount > 0
+              ? t("surveyResults.resultsTitleWithCount", { count: tabVoteCount })
+              : t("surveyResults.resultsTitle")
+          }
+        />
+        {!anyVisible ? (
           <Text className="px-4 py-6 text-center text-sm" style={{ color: APP_INK_MUTED }}>
-            {t("surveyResults.insufficient", { n: data.minBucketSize })}
+            {t("surveyResults.noVotesYet")}
+          </Text>
+        ) : !bucketHasData(bucket) ? (
+          <Text className="px-4 py-6 text-center text-sm" style={{ color: APP_INK_MUTED }}>
+            {t("surveyResults.noVotesInTab")}
           </Text>
         ) : isScale ? (
           <ScaleResults bucket={bucket!} />

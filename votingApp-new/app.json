@@ -29,7 +29,10 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.votingApprn"
+      "package": "com.agora.votingApp",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -48,10 +51,16 @@
         "expo-build-properties",
         {
           "android": {
-            "ndkVersion": "26.1.10909125"
+            "ndkVersion": "26.1.10909125",
+            "usesCleartextTraffic": true
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d5efd338-44f4-4aaf-8ca6-021b6b8604c4"
+      }
+    }
   }
 }

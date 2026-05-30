@@ -16,8 +16,17 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AuthFieldShell } from "../auth/AuthFieldShell";
+import {
+  labelForSelectValue,
+  normalizeSelectValue,
+  sameSelectValue,
+} from "../../utils/selectFieldUtils";
 import { SkeletonField } from "../skeleton";
+import { colors } from "../../constants/colors";
 import type { CityRow } from "../../services/geoService";
+
+const SELECT_TEXT = "#111827";
+const PLACEHOLDER_TEXT = "#6B7280";
 
 type Props = {
   label: string;
@@ -44,9 +53,20 @@ export function ItalyCityPickerField({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
-  const selected = useMemo(
-    () => cityOptions.find((c) => c.cityID === cityId),
-    [cityOptions, cityId],
+  const normalizedCityId = normalizeSelectValue(cityId);
+
+  const citySelectOptions = useMemo(
+    () =>
+      cityOptions.map((c) => ({
+        label: c.name,
+        value: normalizeSelectValue(c.cityID),
+      })),
+    [cityOptions],
+  );
+
+  const selectedLabel = useMemo(
+    () => labelForSelectValue(citySelectOptions, normalizedCityId),
+    [citySelectOptions, normalizedCityId],
   );
 
   const filtered = useMemo(() => {
@@ -97,19 +117,26 @@ export function ItalyCityPickerField({
   }
 
   return (
-    <View className="p-2">
+    <View className="py-1.5">
       <Text className={labelClass}>{label}</Text>
       {variant === "auth" ? (
         <AuthFieldShell focusable={false}>
           <Pressable
             onPress={() => setOpen(true)}
-            className="px-4 py-3.5 active:opacity-80"
+            className="min-h-[52px] flex-row items-center justify-between px-4 py-3.5 active:opacity-80"
             accessibilityRole="button"
             accessibilityLabel={label}
           >
-            <Text className="text-base text-neutral-900">
-              {selected?.name ?? t("signup.tapToChooseCity")}
+            <Text
+              className="flex-1 text-base"
+              style={{
+                color: selectedLabel ? SELECT_TEXT : PLACEHOLDER_TEXT,
+              }}
+              numberOfLines={1}
+            >
+              {selectedLabel ?? t("signup.tapToChooseCity")}
             </Text>
+            <MaterialIcons name="arrow-drop-down" size={26} color={colors.primary} />
           </Pressable>
         </AuthFieldShell>
       ) : (
@@ -119,8 +146,14 @@ export function ItalyCityPickerField({
           accessibilityRole="button"
           accessibilityLabel={label}
         >
-          <Text className="text-base text-neutral-900">
-            {selected?.name ?? t("signup.tapToChooseCity")}
+          <Text
+            className="text-base"
+            style={{
+              color: selectedLabel ? SELECT_TEXT : PLACEHOLDER_TEXT,
+            }}
+            numberOfLines={1}
+          >
+            {selectedLabel ?? t("signup.tapToChooseCity")}
           </Text>
         </Pressable>
       )}
@@ -183,14 +216,16 @@ export function ItalyCityPickerField({
             renderItem={({ item }) => (
               <Pressable
                 onPress={() => {
-                  onChangeCityId(item.cityID);
+                  onChangeCityId(normalizeSelectValue(item.cityID));
                   setOpen(false);
                 }}
                 className={`border-b border-neutral-100 px-4 py-3 active:bg-neutral-100 ${
-                  item.cityID === cityId ? "bg-neutral-50" : ""
+                  sameSelectValue(item.cityID, normalizedCityId) ? "bg-neutral-50" : ""
                 }`}
               >
-                <Text className="text-base text-neutral-900">{item.name}</Text>
+                <Text className="text-base" style={{ color: SELECT_TEXT }}>
+                  {item.name}
+                </Text>
               </Pressable>
             )}
           />

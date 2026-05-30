@@ -21,13 +21,20 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
+import { useSurveysQuery } from "../../hooks/useSurveys";
 import type { HomeStackParamList } from "../../navigation/types";
-import { submitSurveyResponse, surveyBinaryStats } from "../../services/surveyService";
+import {
+  submitSurveyResponse,
+  surveyBinaryStats,
+  surveyScaleStats,
+} from "../../services/surveyService";
 import type { BinaryAnswer, Rating1to5 } from "../../types/surveyResponses";
 import {
   isBinaryResponseType,
   isScaleResponseType,
 } from "../../types/surveyResponses";
+import { surveyRowId } from "../../utils/listKeys";
+import { surveyDisplayTitle } from "../../utils/surveyDisplay";
 
 type R = RouteProp<HomeStackParamList, "SurveyDetail">;
 
@@ -66,10 +73,10 @@ function topicTitle(
   nameKey: string | null | undefined,
   fallback: string,
 ): string {
-  if (nameKey?.startsWith("surveys.topics.")) {
-    return t(nameKey);
-  }
-  return fallback;
+  return surveyDisplayTitle(t, {
+    surveyText: fallback,
+    topicNameKey: nameKey,
+  });
 }
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "SurveyDetail">;
@@ -79,6 +86,16 @@ export function SurveyDetailScreen() {
   const navigation = useNavigation<Nav>();
   const { params } = useRoute<R>();
   const qc = useQueryClient();
+  const surveysQ = useSurveysQuery();
+
+  const liveSurvey = useMemo(
+    () =>
+      surveysQ.data?.find((row) => {
+        const id = surveyRowId(row as Record<string, unknown>) ?? row.surveyID;
+        return id === params.surveyId;
+      }),
+    [surveysQ.data, params.surveyId],
+  );
 
   const responseType = params.responseType ?? "BINARY_NULLABLE";
   const isScale = isScaleResponseType(responseType);
@@ -131,9 +148,9 @@ export function SurveyDetailScreen() {
         vote: binary,
       });
     },
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["surveys"] });
+    onSuccess: async () => {
       setHasVoted(true);
+      await qc.refetchQueries({ queryKey: ["surveys"] });
       appAlert(t("surveyDetail.voteOkTitle"), t("surveyDetail.voteOkBody"));
     },
     onError: (e: Error) => {
@@ -153,7 +170,16 @@ export function SurveyDetailScreen() {
     ? t("surveys.thematicSubtitle")
     : t("surveyDetail.subtitle");
 
-  const previewAvg = params.previewAvg ?? null;
+  const displayAvg = useMemo(() => {
+    if (liveSurvey) {
+      const scale = surveyScaleStats(liveSurvey);
+      if (!scale.hidden && scale.avg != null) {
+        return scale.avg;
+      }
+    }
+    const seed = params.previewAvg ?? null;
+    return seed != null && Number.isFinite(Number(seed)) ? Number(seed) : null;
+  }, [liveSurvey, params.previewAvg]);
 
   const binaryStats = useMemo(
     () =>
@@ -286,12 +312,12 @@ export function SurveyDetailScreen() {
         </View>
       </View>
 
-      {isScale && previewAvg != null && Number.isFinite(Number(previewAvg)) ? (
+      {isScale && displayAvg != null ? (
         <View className="mb-4 overflow-hidden" style={APP_CARD_SHELL}>
           <CardSectionHeader title={t("surveys.avgLabel")} />
           <View className="items-center py-5">
             <Text className="text-4xl font-heading" style={{ color: APP_PRIMARY }}>
-              {Number(previewAvg).toFixed(1)}
+              {displayAvg.toFixed(1)}
             </Text>
             <Text className="mt-1 text-sm" style={{ color: APP_INK_MUTED }}>
               / 5
@@ -315,7 +341,7 @@ export function SurveyDetailScreen() {
       ) : null}
 
       {(params.showResultsLink !== false &&
-        (hasVoted || (isScale && previewAvg != null) || binaryTotal > 0)) ? (
+        (hasVoted || (isScale && displayAvg != null) || binaryTotal > 0)) ? (
         <View className="mb-4">
           <PrimaryCta
             label={t("surveyResults.viewBreakdown")}
@@ -323,6 +349,8 @@ export function SurveyDetailScreen() {
               navigation.navigate("SurveyResults", {
                 surveyId: params.surveyId,
                 surveyText: params.surveyText,
+                questionText: params.questionText,
+                topicNameKey: params.topicNameKey,
                 responseType,
               })
             }

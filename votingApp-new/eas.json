@@ -1,39 +1,26 @@
 {
   "cli": {
-    "version": ">= 16.0.0",
-    "appVersionSource": "remote"
+    "version": ">= 13.0.0"
   },
   "build": {
-    "development": {
-      "developmentClient": true,
-      "distribution": "internal",
-      "android": {
-        "gradleCommand": ":app:assembleDebug"
-      },
-      "ios": {
-        "simulator": true
-      }
-    },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_DISABLE_ANDROID_EMULATOR_LAN_REWRITE": "1"
+        "EXPO_PUBLIC_API_BASE_URL": "http://153.92.210.215",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
       }
     },
     "production": {
-      "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_DISABLE_ANDROID_EMULATOR_LAN_REWRITE": "1"
+        "EXPO_PUBLIC_API_BASE_URL": "http://153.92.210.215",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
       }
     }
-  },
-  "submit": {
-    "production": {}
   }
 }
