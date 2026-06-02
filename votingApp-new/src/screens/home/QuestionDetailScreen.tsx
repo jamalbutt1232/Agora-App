@@ -1,9 +1,10 @@
 import { appAlert } from "../../utils/appAlert";
+import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -28,7 +29,7 @@ import type { HomeStackParamList } from "../../navigation/types";
 import { useQuestionsByCityQuery } from "../../hooks/useQuestionsList";
 import {
   fetchQuestionVotes,
-  questionUserHasVoted,
+  questionUserAnswer,
   voteOnQuestion,
   type QuestionVoteFrequencyRow,
 } from "../../services/questionService";
@@ -79,6 +80,7 @@ export function QuestionDetailScreen() {
   const navigation = useNavigation();
   const { params } = useRoute<R>();
   const qc = useQueryClient();
+  const displayDetails = ballotDetailsForDisplay(params.details);
 
   const questionText =
     params.questionText?.trim() || t("questionDetail.headerFallback");
@@ -93,15 +95,9 @@ export function QuestionDetailScreen() {
       }),
     [listQ.data, params.questionId],
   );
-  const [hasVoted, setHasVoted] = useState(
-    () => params.userHasVoted === true || questionUserHasVoted(listRow),
-  );
-
-  useEffect(() => {
-    if (params.userHasVoted || questionUserHasVoted(listRow)) {
-      setHasVoted(true);
-    }
-  }, [listRow, params.userHasVoted]);
+  const [localAnswer, setLocalAnswer] = useState<0 | 1 | null>(null);
+  const currentAnswer = localAnswer ?? questionUserAnswer(listRow);
+  const hasVoted = currentAnswer != null;
 
   const active = useMemo(
     () => isConsultationActive(params.endDate),
@@ -135,21 +131,24 @@ export function QuestionDetailScreen() {
 
   const voteMut = useMutation({
     mutationFn: voteOnQuestion,
-    onSuccess: () => {
-      setHasVoted(true);
-      appAlert(t("questionDetail.voteOkTitle"), t("questionDetail.voteOkBody"));
+    onSuccess: (data) => {
+      const isUpdate = data.action === "updated";
+      appAlert(
+        isUpdate
+          ? t("questionDetail.voteUpdatedTitle")
+          : t("questionDetail.voteOkTitle"),
+        isUpdate
+          ? t("questionDetail.voteUpdatedBody")
+          : t("questionDetail.voteOkBody"),
+      );
       void qc.invalidateQueries({ queryKey: ["questions"] });
+      void qc.invalidateQueries({ queryKey: ["questions", "byCity"] });
       void qc.invalidateQueries({
         queryKey: ["questionVotes", params.questionId],
       });
     },
     onError: (e: Error) => {
       const msg = e.message.toLowerCase();
-      if (msg.includes("vote already exists")) {
-        setHasVoted(true);
-        appAlert(t("common.errorTitle"), t("questionDetail.alreadyVoted"));
-        return;
-      }
       if (msg.includes("quiz expired") || msg.includes("not active")) {
         appAlert(t("common.errorTitle"), t("questionDetail.notLive"));
         return;
@@ -158,7 +157,18 @@ export function QuestionDetailScreen() {
     },
   });
 
-  const canVote = active && !hasVoted && !voteMut.isPending;
+  function castVote(vote: 0 | 1) {
+    if (!active || voteMut.isPending) return;
+    setLocalAnswer(vote);
+    voteMut.mutate({
+      questionID: params.questionId,
+      vote,
+    });
+  }
+
+  const voteBusy = voteMut.isPending;
+  const yesSelected = currentAnswer === 1;
+  const noSelected = currentAnswer === 0;
   const yesShare =
     tallies.total === 0 ? 0 : tallies.yes / tallies.total;
   const showNoVotesYet =
@@ -192,12 +202,12 @@ export function QuestionDetailScreen() {
           <Text className="text-[22px] font-heading leading-8 text-neutral-900">
             {questionText}
           </Text>
-          {params.details?.trim() ? (
+          {displayDetails ? (
             <Text
               className="mt-2 text-base leading-6"
               style={{ color: APP_INK_MUTED }}
             >
-              {params.details.trim()}
+              {displayDetails}
             </Text>
           ) : null}
           <View
@@ -217,68 +227,63 @@ export function QuestionDetailScreen() {
         ) : (
           <View className="flex-row justify-around px-3 py-6">
             <Pressable
-              disabled={!canVote}
-              onPress={() =>
-                voteMut.mutate({
-                  questionID: params.questionId,
-                  vote: 1,
-                })
-              }
-              className={`items-center active:opacity-85 ${!canVote ? "opacity-45" : ""}`}
+              disabled={!active || voteBusy}
+              onPress={() => castVote(1)}
+              className={`items-center active:opacity-85 ${!active || voteBusy ? "opacity-60" : ""}`}
               accessibilityRole="button"
               accessibilityLabel={t("questionDetail.yes")}
             >
               <View
                 className="h-[80px] w-[80px] items-center justify-center rounded-full"
                 style={{
-                  backgroundColor: canVote ? APP_PRIMARY : APP_SURFACE_LAVENDER,
-                  borderWidth: canVote ? 0 : 2,
-                  borderColor: `${APP_PRIMARY}30`,
+                  backgroundColor:
+                    yesSelected || (!hasVoted && active)
+                      ? yesSelected
+                        ? APP_PRIMARY
+                        : APP_SURFACE_LAVENDER
+                      : APP_SURFACE_LAVENDER,
+                  borderWidth: yesSelected ? 3 : 2,
+                  borderColor: yesSelected ? APP_PRIMARY : `${APP_PRIMARY}30`,
                 }}
               >
                 <MaterialIcons
                   name="thumb-up"
                   size={36}
-                  color={canVote ? "#fff" : APP_PRIMARY}
+                  color={yesSelected ? "#fff" : APP_PRIMARY}
                 />
               </View>
               <Text
                 className="mt-2.5 text-lg font-heading"
-                style={{ color: canVote ? APP_PRIMARY : APP_INK_MUTED }}
+                style={{ color: yesSelected ? APP_PRIMARY : APP_INK_MUTED }}
               >
                 {t("questionDetail.yes")}
               </Text>
             </Pressable>
 
             <Pressable
-              disabled={!canVote}
-              onPress={() =>
-                voteMut.mutate({
-                  questionID: params.questionId,
-                  vote: 0,
-                })
-              }
-              className={`items-center active:opacity-85 ${!canVote ? "opacity-45" : ""}`}
+              disabled={!active || voteBusy}
+              onPress={() => castVote(0)}
+              className={`items-center active:opacity-85 ${!active || voteBusy ? "opacity-60" : ""}`}
               accessibilityRole="button"
               accessibilityLabel={t("questionDetail.no")}
             >
               <View
                 className="h-[80px] w-[80px] items-center justify-center rounded-full"
                 style={{
-                  backgroundColor: canVote ? "#dc2626" : "#FEF2F2",
-                  borderWidth: canVote ? 0 : 2,
-                  borderColor: "rgba(220, 38, 38, 0.25)",
+                  backgroundColor: noSelected ? "#dc2626" : "#FEF2F2",
+                  borderWidth: noSelected ? 3 : 2,
+                  borderColor: noSelected ? "#b91c1c" : "rgba(220, 38, 38, 0.25)",
                 }}
               >
                 <MaterialIcons
                   name="thumb-down"
                   size={36}
-                  color={canVote ? "#fff" : "#b91c1c"}
+                  color={noSelected ? "#fff" : "#b91c1c"}
                 />
               </View>
               <Text
                 className="mt-2.5 text-lg font-heading"
-                style={{ color: canVote ? "#b91c1c" : APP_INK_MUTED }}
+                style={{ color: noSelected ? "#b91c1c" : APP_INK_MUTED }}
               >
                 {t("questionDetail.no")}
               </Text>
@@ -291,10 +296,10 @@ export function QuestionDetailScreen() {
             <StatusBanner message={t("questionDetail.closedHint")} tone="muted" />
           </View>
         ) : null}
-        {hasVoted ? (
+        {hasVoted && active ? (
           <View className={`px-3 ${!active ? "" : "pb-3"}`}>
             <StatusBanner
-              message={t("questionDetail.alreadyVotedHint")}
+              message={t("questionDetail.changeVoteHint")}
               tone="info"
             />
           </View>

@@ -37,7 +37,7 @@ class addQuestion(Resource):
         try:
             qID = (cursor.callproc('addQuestion', [qText, 'null', endDate, resultsPublic, srbv, 1, details, qID]))['@_addQuestion_arg8']
             # print(qID)
-            query = 'insert into questionPollLocations(questionPollID, cityID) values(%s, %s)'
+            query = 'insert into ballotLocation(ballotID, cityID) values(%s, %s)'
             queryData = list([(qID, x) for x in cityID])
             cursor.executemany(query, queryData)
         except Exception as e:
@@ -54,7 +54,7 @@ class getQuestions(Resource):
         try:
             cursor.execute(
                 '''
-                select questionPoll.questionPollID, QuestionText, creationDate, endDate,
+                select questionPoll.questionPollID, QuestionText, creationdate, enddate,
                  resultsPublic, seeResultsbeforeVoting, isActive, details from questionPoll
                 '''
             )
@@ -64,8 +64,10 @@ class getQuestions(Resource):
             return {'error': 'SQL query fail', 'exception': str(e)}, 500
         conn.close()
         for idx, row in enumerate(res):
-            res[idx]['creationDate'] = (str(res[idx]['creationDate']))
-            res[idx]['endDate'] = (str(res[idx]['endDate']))
+            created = row.get("creationdate") or row.get("creationDate") or ""
+            ended = row.get("enddate") or row.get("endDate") or ""
+            res[idx]["creationDate"] = str(created)
+            res[idx]["endDate"] = str(ended)
         return res, 200
 
 class getQuestionCities(Resource):
@@ -84,7 +86,7 @@ class getQuestionCities(Resource):
             cursor.execute("SET SESSION group_concat_max_len = 1000000")
             cursor.execute(
                 """
-                select questionPoll.questionPollID, QuestionText, creationDate, endDate,
+                select questionPoll.questionPollID, QuestionText, creationdate, enddate,
                        resultsPublic, seeResultsbeforeVoting, isActive,
                        GROUP_CONCAT(cityID) as cities
                 from questionPoll
@@ -100,8 +102,10 @@ class getQuestionCities(Resource):
             conn.close()
             return {'error': 'SQL query fail', 'exception': str(e)}, 500
         for idx, row in enumerate(res):
-            res[idx]['creationDate'] = (str(res[idx]['creationDate']))
-            res[idx]['endDate'] = (str(res[idx]['endDate']))
+            created = row.get("creationdate") or row.get("creationDate") or ""
+            ended = row.get("enddate") or row.get("endDate") or ""
+            res[idx]["creationDate"] = str(created)
+            res[idx]["endDate"] = str(ended)
         conn.close()
         return res, 200   
 
@@ -157,7 +161,7 @@ class deleteQuestion(Resource):
         try:
             cursor.execute(
                 '''
-                delete from questionPoll where questionPollID = %(qID)s
+                delete from ballot where ballotID = %(qID)s and ballotKind = 'CONSULTATION'
                 '''
             , {'qID':qID})
         except Exception as e:

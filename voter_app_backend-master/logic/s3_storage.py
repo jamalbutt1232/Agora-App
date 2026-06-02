@@ -39,4 +39,11 @@ def upload_file_to_s3(file, bucket_name=None, filename=None, acl="public-read"):
 
 
 def public_object_url(object_key: str) -> str:
+    try:
+        from logic.r2_uploads import public_url_for_key, r2_configured
+
+        if r2_configured():
+            return public_url_for_key(object_key)
+    except Exception:
+        pass
     return f"{s3_public_base_url()}/{object_key}"

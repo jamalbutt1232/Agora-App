@@ -2,7 +2,7 @@ import { appAlert } from "../../utils/appAlert";
 import { MaterialIcons } from "@expo/vector-icons";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -43,7 +43,6 @@ import {
 import { dobIsoFromClaimedAge, validateClaimedAge } from "../../utils/dobSignup";
 import {
   normalizeSelectValue,
-  sameSelectValue,
 } from "../../utils/selectFieldUtils";
 
 /** Sign-up: province/city lists from `POST /auth/provinces` and `/auth/cities`. */
@@ -73,7 +72,10 @@ const PASSWORD_STRONG_REGEX = /^(?=.*?[A-Z])(?=.*?[a-z])(?=.*?[0-9]).{8,}$/;
 type AuthNav = NativeStackNavigationProp<AuthStackParamList>;
 
 type FieldErrors = Partial<
-  Record<"name" | "email" | "age" | "password", string | undefined>
+  Record<
+    "name" | "email" | "age" | "password" | "province" | "city",
+    string | undefined
+  >
 >;
 
 export function SignupScreen() {
@@ -101,23 +103,7 @@ export function SignupScreen() {
   const provincesQ = useProvincesQuery();
   const citiesQ = useCitiesForProvinceQuery(provinceId);
 
-  useEffect(() => {
-    const list = provincesQ.data;
-    if (!list?.length || provinceId) return;
-    setProvinceId(normalizeSelectValue(list[0]!.provinceID));
-  }, [provincesQ.data, provinceId]);
-
   const cityOptions = citiesQ.data ?? [];
-
-  useEffect(() => {
-    if (cityOptions.length === 0) {
-      if (cityId !== "") setCityId("");
-      return;
-    }
-    if (!cityOptions.some((c) => sameSelectValue(c.cityID, cityId))) {
-      setCityId(normalizeSelectValue(cityOptions[0]!.cityID));
-    }
-  }, [cityOptions, cityId]);
 
   const genders = useMemo(
     () =>
@@ -141,6 +127,12 @@ export function SignupScreen() {
   function onProvinceChange(nextProvinceId: string) {
     setProvinceId(normalizeSelectValue(nextProvinceId));
     setCityId("");
+    if (fieldErrors.province) {
+      setFieldErrors((e) => ({ ...e, province: undefined }));
+    }
+    if (fieldErrors.city) {
+      setFieldErrors((e) => ({ ...e, city: undefined }));
+    }
   }
 
   function runValidation(): boolean {
@@ -174,6 +166,12 @@ export function SignupScreen() {
     } else if (!PASSWORD_STRONG_REGEX.test(pw)) {
       next.password = t("signup.fieldPasswordWeak");
     }
+    if (!provinceId.trim()) {
+      next.province = t("signup.fieldProvinceRequired");
+    }
+    if (!cityId.trim()) {
+      next.city = t("signup.fieldCityRequired");
+    }
     setFieldErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -201,10 +199,6 @@ export function SignupScreen() {
 
   async function onSubmit() {
     if (!runValidation()) return;
-    if (!cityId) {
-      appAlert(t("signup.cityInvalidTitle"), t("signup.cityInvalidBody"));
-      return;
-    }
 
     try {
       const ageNum = parseInt(age.trim(), 10);
@@ -431,7 +425,11 @@ export function SignupScreen() {
           </View>
 
           <View className="py-1.5">
-            <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">{t("signup.province")}</Text>
+            <Text
+              className={`mb-1.5 text-[14px] font-medium ${fieldErrors.province ? "text-red-600" : "text-neutral-500"}`}
+            >
+              {t("signup.province")}
+            </Text>
             {provincesQ.isPending ? (
               <SkeletonField height={Platform.OS === "ios" ? 180 : 52} />
             ) : provincesQ.isError ? (
@@ -455,21 +453,34 @@ export function SignupScreen() {
                 options={provinceOptions}
                 value={provinceId}
                 onChange={onProvinceChange}
+                placeholder={t("signup.selectProvince")}
                 modalTitle={t("signup.province")}
                 accessibilityLabel={t("signup.province")}
                 disabled={provinceOptions.length === 0}
               />
             )}
+            {fieldErrors.province ? (
+              <Text className="mt-1 text-sm text-red-600">{fieldErrors.province}</Text>
+            ) : null}
           </View>
 
           <ItalyCityPickerField
             label={t("signup.city")}
             cityOptions={cityOptions}
             cityId={cityId}
-            onChangeCityId={(id) => setCityId(normalizeSelectValue(id))}
+            onChangeCityId={(id) => {
+              setCityId(normalizeSelectValue(id));
+              if (fieldErrors.city) {
+                setFieldErrors((e) => ({ ...e, city: undefined }));
+              }
+            }}
             variant="auth"
+            provinceSelected={Boolean(provinceId.trim())}
             loading={Boolean(provinceId && citiesQ.isFetching && !citiesQ.data?.length)}
           />
+          {fieldErrors.city ? (
+            <Text className="-mt-1 mb-1 text-sm text-red-600">{fieldErrors.city}</Text>
+          ) : null}
 
           <View className="py-1.5">
             <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">{t("common.password")}</Text>

@@ -16,7 +16,7 @@ export async function citizenChangeDetails(input: {
   gender: string;
   cID: string;
   age: string;
-  /** Optional base64 image (no data-URL prefix). */
+  /** Optional public URL from R2 presigned upload, or legacy base64 (deprecated). */
   picture?: string | null;
 }): Promise<ChangeDetailsResult> {
   const body = new URLSearchParams();

@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../providers/auth.dart';
 import '../models/surveyCard.dart';
 import '../screens/survey_screen.dart';
+import '../utils/ballot_display.dart';
 
 class SurveyList extends StatefulWidget {
   static const String route = '/SurveyList';
@@ -92,8 +93,9 @@ class _SurveyListState extends State<SurveyList> {
 
           _surveys.add(SurveyCard(
             surveyID: element['surveyID'].toString(),
-            text: element['surveyText'],
-            propossed: element['details'],
+            text: (element['questionText'] ?? element['surveyText'] ?? '')
+                .toString(),
+            propossed: displayBallotDetails(element['details']?.toString()),
             endDate: DateTime.parse(element['endDate']),
             likes: likes,
             dislikes: dislikes,
@@ -235,28 +237,29 @@ class _SurveyListState extends State<SurveyList> {
                                 ),
                               ],
                             ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              children: <Widget>[
-                                Container(
-                                  width: mediaQuery.size.width - 85,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                        left: 8.0, right: 8, top: 8),
-                                    child: Text(
-                                      item.propossed,
-                                      style: TextStyle(
-                                        fontFamily: 'OpenSans',
-                                        fontSize: 18,
-                                        color: Colors.white,
+                            if (item.propossed.isNotEmpty)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                children: <Widget>[
+                                  Container(
+                                    width: mediaQuery.size.width - 85,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(
+                                          left: 8.0, right: 8, top: 8),
+                                      child: Text(
+                                        item.propossed,
+                                        style: TextStyle(
+                                          fontFamily: 'OpenSans',
+                                          fontSize: 18,
+                                          color: Colors.white,
+                                        ),
+                                        softWrap: true,
+                                        overflow: TextOverflow.fade,
                                       ),
-                                      softWrap: true,
-                                      overflow: TextOverflow.fade,
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.start,
                               children: [

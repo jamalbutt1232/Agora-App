@@ -20,6 +20,7 @@ EXPECTED_PATHS = {
     "/user/getAllQuestions",
     "/user/getSurveys",
     "/user/changeDetails",
+    "/media/presigned-upload",
 }
 
 

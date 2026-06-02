@@ -24,6 +24,7 @@ import {
   useQuestionsCityCountQuery,
 } from "../../hooks/useQuestionsList";
 import type { HomeStackParamList } from "../../navigation/types";
+import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
 import {
   consultationCountForCity,
   questionUserHasVoted,
@@ -159,7 +160,7 @@ export function QuestionsListScreen() {
       questionId: qId,
       title,
       questionText: text,
-      details: item.details ?? undefined,
+      details: ballotDetailsForDisplay(item.details) ?? undefined,
       endDate: item.endDate,
       picture: item.picture ?? undefined,
       userHasVoted: questionUserHasVoted(item),
@@ -219,7 +220,9 @@ export function QuestionsListScreen() {
             </Text>
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const displayDetails = ballotDetailsForDisplay(item.details);
+          return (
           <Pressable
             onPress={() => openQuestion(item)}
             className="mx-4 mb-3 px-3 py-3.5 active:opacity-90"
@@ -240,13 +243,13 @@ export function QuestionsListScreen() {
                 <Text className="font-heading text-[16px] leading-5 text-neutral-900">
                   {item.QuestionText}
                 </Text>
-                {item.details ? (
+                {displayDetails ? (
                   <Text
                     className="mt-2 text-sm leading-5"
                     style={{ color: APP_INK_MUTED }}
                     numberOfLines={3}
                   >
-                    {item.details}
+                    {displayDetails}
                   </Text>
                 ) : null}
                 {item.endDate ? (
@@ -276,7 +279,8 @@ export function QuestionsListScreen() {
               />
             </View>
           </Pressable>
-        )}
+          );
+        }}
       />
     </View>
   );

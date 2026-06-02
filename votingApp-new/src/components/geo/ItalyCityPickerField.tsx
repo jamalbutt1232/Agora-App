@@ -37,6 +37,8 @@ type Props = {
   variant?: "default" | "auth";
   /** Show skeleton while cities are loading for the selected province. */
   loading?: boolean;
+  /** When false, city picker is disabled until user picks a province (sign-up). */
+  provinceSelected?: boolean;
 };
 
 /** Searchable city picker (same UX as sign-up). */
@@ -47,6 +49,7 @@ export function ItalyCityPickerField({
   onChangeCityId,
   variant = "default",
   loading = false,
+  provinceSelected = true,
 }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -95,6 +98,29 @@ export function ItalyCityPickerField({
     );
   }
 
+  if (!provinceSelected) {
+    return (
+      <View className="py-1.5">
+        <Text className={labelClass}>{label}</Text>
+        {variant === "auth" ? (
+          <AuthFieldShell focusable={false}>
+            <View className="min-h-[52px] justify-center px-4 py-3.5">
+              <Text className="text-base" style={{ color: PLACEHOLDER_TEXT }}>
+                {t("signup.selectProvinceFirst")}
+              </Text>
+            </View>
+          </AuthFieldShell>
+        ) : (
+          <View className={`${fieldShell} px-3 py-4`}>
+            <Text className="text-base text-neutral-500">
+              {t("signup.selectProvinceFirst")}
+            </Text>
+          </View>
+        )}
+      </View>
+    );
+  }
+
   if (cityOptions.length === 0) {
     return (
       <View className="p-2">
@@ -134,7 +160,7 @@ export function ItalyCityPickerField({
               }}
               numberOfLines={1}
             >
-              {selectedLabel ?? t("signup.tapToChooseCity")}
+              {selectedLabel ?? t("signup.selectCity")}
             </Text>
             <MaterialIcons name="arrow-drop-down" size={26} color={colors.primary} />
           </Pressable>
@@ -153,7 +179,7 @@ export function ItalyCityPickerField({
             }}
             numberOfLines={1}
           >
-            {selectedLabel ?? t("signup.tapToChooseCity")}
+            {selectedLabel ?? t("signup.selectCity")}
           </Text>
         </Pressable>
       )}

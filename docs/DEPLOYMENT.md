@@ -69,15 +69,19 @@ From your laptop (or after `git clone` on the server):
 ```bash
 cd voter_app_backend-master/sql
 mysql -u voterapp -p voterApp < schema.sql
-mysql -u voterapp -p voterApp < cities.sql
-mysql -u voterapp -p voterApp < procedure.sql
-mysql -u voterapp -p voterApp < triggers.sql
+mysql -u voterapp -p voterApp < seed_survey_topics.sql
+mysql -u voterapp -p voterApp < seed_cities.sql
+mysql -u voterapp -p voterApp < seed_demo_data.sql
+mysql -u voterapp -p voterApp < seed_demo_surveys.sql
 mysql -u voterapp -p voterApp < views.sql
+mysql -u voterapp -p voterApp < procedures.sql
+mysql -u voterapp -p voterApp < triggers.sql
 mysql -u voterapp -p voterApp < events.sql
-mysql -u voterapp -p voterApp < migration_google_auth.sql
 ```
 
-`cities.sql` can be large; allow several minutes.
+For an **existing** database upgraded from an older schema, use `migrations/` instead of `schema.sql` (see `sql/migrations/README.md`).
+
+`seed_cities.sql` can be large; allow several minutes.
 
 ### B4. Verify
 

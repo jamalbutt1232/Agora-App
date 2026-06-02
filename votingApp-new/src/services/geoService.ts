@@ -22,7 +22,7 @@ export type CityDetailRow = CityRow & {
   provinceName: string;
 };
 
-/** Same seed as `sql/cities.sql` — used only when geo API is unavailable. */
+/** Same seed as `sql/seed_cities.sql` — used only when geo API is unavailable. */
 const localProvinces = bundledProvinces as ProvinceRow[];
 
 let localCitiesPromise: Promise<CityRow[]> | null = null;

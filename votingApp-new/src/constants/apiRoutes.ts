@@ -15,6 +15,9 @@ export const apiRoutes = {
     google: "/auth/google",
     completeGoogleProfile: "/auth/completeGoogleProfile",
   },
+  media: {
+    presignedUpload: "/media/presigned-upload",
+  },
   user: {
     getDbStats: "/user/getDBstats",
     getPublicFigures: "/user/getPublicFigures",

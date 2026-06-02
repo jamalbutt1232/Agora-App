@@ -1,6 +1,9 @@
--- drop database voterApp;
+-- voterApp — fresh database install (Schema V2)
+-- Destructive: DROP DATABASE voterApp. For upgrades use sql/migrations/ instead.
+-- After this file: seed_survey_topics.sql, seed_cities.sql, seed_demo_data.sql, views.sql, procedures.sql, triggers.sql, events.sql
+-- See sql/README.md
+
 DROP DATABASE IF EXISTS voterApp;
--- create database voterApp;
 CREATE DATABASE IF NOT EXISTS voterApp;
 USE voterApp;
 
@@ -31,8 +34,6 @@ create table users(
     verified bit(1) default 0,
     premiumUser bit(1) default 0,
     signupDate timestamp default current_timestamp,
-    dailyVotes int default 5,
-    goldenVoteAvailable bit(1) default 1,
     stripeCustomerID varchar(255),
     googleID varchar(255),
     authProvider varchar(30) default 'local',
@@ -44,9 +45,11 @@ create table users(
 );   
 
 create table admins(
+    adminID int AUTO_INCREMENT PRIMARY KEY,
     Uname nvarchar(90),
     email nvarchar(200),
-    passwordHash char(60)
+    passwordHash char(60),
+    unique(email)
 );
 INSERT INTO admins (Uname, email, passwordHash)
 VALUES (
@@ -76,43 +79,69 @@ create table publicFigureVotes(
     primary key (userID, figureID)
 );
 
-create table questionPoll(
-    questionPollID  int primary key AUTO_INCREMENT,
-    QuestionText nvarchar(2000),
+create table surveyTopic(
+    topicID int auto_increment primary key,
+    slug varchar(64) not null,
+    sortOrder int not null default 0,
+    nameKey varchar(128) not null,
+    unique key uq_survey_topic_slug (slug)
+);
+
+-- Unified polls + surveys (Schema V2)
+create table ballot(
+    ballotID int auto_increment primary key,
+    ballotKind varchar(20) not null comment 'CONSULTATION | SURVEY',
+    titleText nvarchar(2000),
+    subtitleText nvarchar(500),
+    topicID int,
+    responseType varchar(32) not null default 'BINARY_NULLABLE',
     picture nvarchar(500),
     creationDate timestamp default current_timestamp,
     endDate timestamp,
     resultsPublic bit(1),
     seeResultsBeforeVoting bit(1),
     isActive bit(1),
-    details varchar(2000)
+    details varchar(2000),
+    foreign key (topicID) references surveyTopic(topicID) on update cascade on delete set null,
+    key idx_ballot_kind (ballotKind)
 );
 
-create table questionPollLocations(
-    questionPollID int,
+create table ballotLocation(
+    ballotID int,
     cityID int,
-	foreign key (questionPollID) references questionPoll(questionPollID) on update cascade on delete cascade,
+    foreign key (ballotID) references ballot(ballotID) on update cascade on delete cascade,
     foreign key (cityID) references city(cityID) on update cascade on delete cascade,
-    primary Key (questionPollID, cityID)
+    primary key (ballotID, cityID)
 );
 
-create table questionPollVotes(
+create table ballotOption(
+    optionID int auto_increment primary key,
+    ballotID int not null,
+    sortOrder int not null default 0,
+    optionValue tinyint not null,
+    labelKey varchar(128),
+    labelText nvarchar(500),
+    unique key uq_ballot_option_value (ballotID, optionValue),
+    foreign key (ballotID) references ballot(ballotID) on update cascade on delete cascade
+);
+
+create table ballotVote(
     userID int,
-    questionPollID int,
-    answer bit(1),
+    ballotID int,
+    optionValue tinyint null comment '1-5 scale, 0/1 binary, NULL=dont know',
     voteTime timestamp default current_timestamp,
+    updatedAt timestamp null on update current_timestamp,
     foreign key (userID) references users(userID) on update cascade on delete cascade,
-    foreign key (questionPollID) references questionPoll(questionPollID) on update cascade on delete cascade,
-    primary key (userID, questionPollID)
+    foreign key (ballotID) references ballot(ballotID) on update cascade on delete cascade,
+    primary key (userID, ballotID)
 );
-
 
 create table voteHistory(
 	figureID int not null, 
     answer bit(1) not null,
     frequency int not null,
 	recordDate DATE not null,
-    primary key (figureID, answer, frequency, recordDate),
+    primary key (figureID, answer, recordDate),
 	foreign key (figureID) references publicFigure(figureID) on update cascade on delete cascade
 );
 
@@ -145,6 +174,7 @@ create table publicFigureFavourites(
 
 
 create table publicFigureVotingHistory(
+    historyID bigint AUTO_INCREMENT PRIMARY KEY,
     userID int,
     figureID int,
     answer bit(1),
@@ -152,42 +182,7 @@ create table publicFigureVotingHistory(
     voteTime timestamp default current_timestamp,
     foreign key (userID) references users(userID) on update cascade on delete cascade,
     foreign key (figureID) references publicFigure(figureID) on update cascade on delete cascade,
-    primary key (userID, figureID)
-);
-
-create table surveyTopic(
-    topicID int auto_increment primary key,
-    slug varchar(64) not null,
-    sortOrder int not null default 0,
-    nameKey varchar(128) not null,
-    unique key uq_survey_topic_slug (slug)
-);
-
-create table survey(
-    surveyID int auto_increment primary key,
-    surveyText nvarchar(2000),
-    questionText nvarchar(500),
-    topicID int,
-    responseType varchar(32) not null default 'BINARY_NULLABLE',
-    picture nvarchar(500),
-    creationDate timestamp default current_timestamp,
-    endDate timestamp,
-    resultsPublic bit(1),
-    seeResultsBeforeVoting bit(1),
-    isActive bit(1),
-    details varchar(2000),
-    foreign key (topicID) references surveyTopic(topicID) on update cascade on delete set null
-);
-
-create table surveyVotes(
-    userID int,
-    surveyID int,
-    answer tinyint null comment '1-5 scale, 0/1 binary, NULL=dont know',
-    voteTime timestamp default current_timestamp,
-    updatedAt timestamp null on update current_timestamp,
-    foreign key (userID) references users(userID) on update cascade on delete cascade,
-    foreign key (surveyID) references survey(surveyID) on update cascade on delete cascade,
-    primary key (userID, surveyID)
+    key idx_pfv_hist_user_figure (userID, figureID)
 );
 
 create table premiumSubscription(
@@ -200,3 +195,44 @@ create table premiumSubscription(
     foreign key (userID) references users(userID) on update cascade on delete cascade,
     primary key (userID, subscriptionID)
 );
+
+-- Legacy API views (read-only aliases over ballot / ballotVote)
+DROP VIEW IF EXISTS questionPollVotes;
+DROP VIEW IF EXISTS surveyVotes;
+DROP VIEW IF EXISTS questionPollLocations;
+DROP VIEW IF EXISTS questionPoll;
+DROP VIEW IF EXISTS survey;
+
+CREATE VIEW questionPoll AS
+SELECT ballotID AS questionPollID, titleText AS QuestionText, picture,
+       creationDate AS creationdate,
+       endDate AS enddate,
+       resultsPublic,
+       seeResultsBeforeVoting AS seeResultsbeforeVoting,
+       isActive, details
+FROM ballot WHERE ballotKind = 'CONSULTATION';
+
+CREATE VIEW survey AS
+SELECT ballotID AS surveyID, subtitleText AS surveyText, titleText AS questionText,
+       topicID, responseType, picture,
+       creationDate AS creationdate,
+       endDate AS enddate,
+       resultsPublic,
+       seeResultsBeforeVoting AS seeResultsbeforeVoting,
+       isActive, details
+FROM ballot WHERE ballotKind = 'SURVEY';
+
+CREATE VIEW questionPollLocations AS
+SELECT bl.ballotID AS questionPollID, bl.cityID
+FROM ballotLocation bl
+INNER JOIN ballot b ON b.ballotID = bl.ballotID AND b.ballotKind = 'CONSULTATION';
+
+CREATE VIEW questionPollVotes AS
+SELECT bv.userID, bv.ballotID AS questionPollID, bv.optionValue AS answer, bv.voteTime
+FROM ballotVote bv
+INNER JOIN ballot b ON b.ballotID = bv.ballotID AND b.ballotKind = 'CONSULTATION';
+
+CREATE VIEW surveyVotes AS
+SELECT bv.userID, bv.ballotID AS surveyID, bv.optionValue AS answer, bv.voteTime, bv.updatedAt
+FROM ballotVote bv
+INNER JOIN ballot b ON b.ballotID = bv.ballotID AND b.ballotKind = 'SURVEY';

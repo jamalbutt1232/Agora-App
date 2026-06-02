@@ -1,30 +1,27 @@
-CREATE EVENT resetVotes
-  ON SCHEDULE
-    EVERY 1 DAY
-    STARTS (TIMESTAMP(CURRENT_DATE) + INTERVAL 1 DAY + INTERVAL 1 MINUTE)
-  DO
-	call resetDailyVotes();
+-- Row triggers for voterApp. Safe to re-run.
+-- Requires: schema.sql (publicFigureVotingHistory with PRIMARY KEY historyID)
 
+USE voterApp;
 
-create event managePublicFigureVotes
-  ON SCHEDULE
-    EVERY 1 DAY
-    STARTS (TIMESTAMP(CURRENT_DATE) + INTERVAL 1 DAY + INTERVAL 1 MINUTE)
-  DO
-  call updateTrendTable();
+DROP TRIGGER IF EXISTS tr_pf_vote_hist_ins;
+DROP TRIGGER IF EXISTS tr_pf_vote_hist_upd;
 
+DELIMITER //
 
-  create event deleteOldVotes
-  ON SCHEDULE
-    EVERY 1 DAY
-    STARTS (TIMESTAMP(CURRENT_DATE) + INTERVAL 1 DAY + INTERVAL 5 MINUTE)
-  DO
-	delete from publicFigureVotes where voteTime < now() - interval 7 day and userID != 0;
+CREATE TRIGGER tr_pf_vote_hist_ins
+AFTER INSERT ON publicFigureVotes
+FOR EACH ROW
+BEGIN
+    INSERT INTO publicFigureVotingHistory (userID, figureID, answer, isGoldenvote, voteTime)
+    VALUES (NEW.userID, NEW.figureID, NEW.answer, NEW.isGoldenvote, NEW.voteTime);
+END//
 
-  create event insertIntoVotingHistory
-  ON SCHEDULE
-    EVERY 1 DAY
-    STARTS (TIMESTAMP(CURRENT_DATE) + INTERVAL 1 DAY + INTERVAL 3 MINUTE)
-  DO
-	insert into publicFigureVotingHistory select * from publicFigureVotes
+CREATE TRIGGER tr_pf_vote_hist_upd
+AFTER UPDATE ON publicFigureVotes
+FOR EACH ROW
+BEGIN
+    INSERT INTO publicFigureVotingHistory (userID, figureID, answer, isGoldenvote, voteTime)
+    VALUES (NEW.userID, NEW.figureID, NEW.answer, NEW.isGoldenvote, NEW.voteTime);
+END//
 
+DELIMITER ;

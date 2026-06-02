@@ -5,7 +5,7 @@
 | Layer | Command | Needs |
 |-------|---------|--------|
 | Backend unit + API (no DB) | `cd voter_app_backend-master && python -m pytest tests/ -m "not integration and not live" -v` | Python venv, optional `.env` |
-| Backend + MySQL | `cd voter_app_backend-master && python -m pytest tests/ -m integration -v` | MySQL running, `sql/schema.sql` loaded, `.env` with `MYSQL_*`, `SKIP_SIGNUP_EMAIL=1` |
+| Backend + MySQL | `cd voter_app_backend-master && python -m pytest tests/ -m integration -v` | MySQL running, `sql/schema.sql` + seeds loaded, `.env` with `MYSQL_*`, `SKIP_SIGNUP_EMAIL=1` |
 | Backend live HTTP | `cd voter_app_backend-master && python -m pytest tests/test_api_live.py -m live -v` | Flask running (`python main.py`) |
 | Frontend unit (`votingApp-new`) | `cd votingApp-new && npm install && npm test` | Node 18+ |
 | Frontend types | `cd votingApp-new && npx tsc --noEmit` | Node 18+ |
@@ -50,7 +50,7 @@ cd voter_app_backend-master
 ### Setup (integration / full API)
 
 1. Copy `.env.example` → `.env` and set `MYSQL_*`, `JWT_SECRET`.
-2. Import DB: `mysql -u root -p voterApp < sql/schema.sql` (and migrations if any).
+2. Import DB (see `voter_app_backend-master/sql/README.md`), or run `sql/scripts/reset_local_database.ps1`.
 3. Set `SKIP_SIGNUP_EMAIL=1` in `.env` (verification code printed in Flask console and read from DB in tests).
 
 ### Markers

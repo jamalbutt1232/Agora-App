@@ -1,6 +1,6 @@
 import { MaterialIcons } from "@expo/vector-icons";
 
-import { AvatarImage } from "../../components/common/AvatarImage";
+import { PublicFigureCard } from "../../components/cards/PublicFigureCard";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -65,46 +65,23 @@ export function PersonListScreen() {
 
   function renderItem({ item }: { item: PublicFigureListRow }) {
     return (
-      <Pressable
-        onPress={() =>
-          navigation.navigate("PublicFigureDetail", {
-            figureId: item.figureID,
-            name: item.PFname,
-            designation: item.designation ?? undefined,
-          })
-        }
-        className="mx-4 mb-3 flex-row items-center px-3 py-3.5 active:opacity-90"
-        style={APP_CARD_SHELL}
-      >
-        <AvatarImage
-          uri={item.picture}
-          size={44}
-          style={{ marginRight: 12 }}
+      <View className="mx-4 mb-3">
+        <PublicFigureCard
+          variant="row"
+          name={item.PFname}
+          designation={item.designation}
+          picture={item.picture}
+          isLiked={item.isLiked}
+          isDisliked={item.isDisliked}
+          onPress={() =>
+            navigation.navigate("PublicFigureDetail", {
+              figureId: item.figureID,
+              name: item.PFname,
+              designation: item.designation ?? undefined,
+            })
+          }
         />
-        <View className="min-w-0 flex-1">
-          <Text className="font-heading text-[16px] text-neutral-900">
-            {item.PFname}
-          </Text>
-          {item.designation ? (
-            <Text
-              className="mt-0.5 text-sm"
-              style={{ color: APP_INK_MUTED }}
-              numberOfLines={1}
-            >
-              {item.designation}
-            </Text>
-          ) : null}
-          <View className="mt-1.5 min-h-[20px] flex-row items-center gap-2">
-            {item.isLiked ? (
-              <MaterialIcons name="thumb-up" size={16} color={APP_PRIMARY} />
-            ) : null}
-            {item.isDisliked ? (
-              <MaterialIcons name="thumb-down" size={16} color="#b91c1c" />
-            ) : null}
-          </View>
-        </View>
-        <MaterialIcons name="chevron-right" size={24} color={APP_PRIMARY} />
-      </Pressable>
+      </View>
     );
   }
 

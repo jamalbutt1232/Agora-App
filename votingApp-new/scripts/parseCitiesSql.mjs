@@ -1,7 +1,7 @@
 /**
  * Build `assets/data/provinces.json` + `assets/data/cities.json` from the **canonical** DB seed:
  *
- *   voter_app_backend-master/sql/cities.sql
+ *   voter_app_backend-master/sql/seed_cities.sql
  *
  * That file defines `INSERT INTO province (provinceName) …` then `INSERT INTO city (provinceID, cityName) …`.
  * Province `provinceID` in JSON is 1-based order of rows in the province INSERT; each city row
@@ -21,7 +21,7 @@ const sqlPath = path.join(
   "..",
   "voter_app_backend-master",
   "sql",
-  "cities.sql",
+  "seed_cities.sql",
 );
 
 const sql = fs.readFileSync(sqlPath, "utf8");

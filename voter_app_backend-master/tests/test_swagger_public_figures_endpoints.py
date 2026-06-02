@@ -77,7 +77,7 @@ def test_likes_dislikes_ranking(
 
 
 @pytest.mark.integration
-def test_vote_on_public_figure_accepts_or_handles_duplicate(
+def test_vote_on_public_figure_create_or_update(
     client,
     require_db,
     verified_test_user,
@@ -94,9 +94,10 @@ def test_vote_on_public_figure_accepts_or_handles_duplicate(
     data = assert_safe_api_response(r, allowed_status=(200, 400))
     if r.status_code == 400:
         assert data.get("error") in (
-            "vote already exists",
             "user out of daily votes",
             "Golden vote already casted",
         )
     else:
-        assert "message" in data or "votes remaining" in data
+        assert data.get("message") in ("vote created", "vote updated")
+        assert data.get("action") in ("created", "updated")
+        assert "votes remaining" in data

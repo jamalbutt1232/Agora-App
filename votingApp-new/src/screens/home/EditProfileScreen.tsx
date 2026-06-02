@@ -36,7 +36,8 @@ import { useCitizenUpdateProfile } from "../../hooks/useProfile";
 import { useAuthStore } from "../../store/authStore";
 import { validateClaimedAge } from "../../utils/dobSignup";
 import { isRemoteImageUri } from "../../utils/imageUri";
-import { pickProfileImageFromLibrary } from "../../utils/profileImagePicker";
+import { uploadImageViaPresignedUrl } from "../../services/mediaUploadService";
+import { pickProfileImageFromLibrary, type PickedProfileImage } from "../../utils/profileImagePicker";
 import {
   normalizeSelectValue,
   sameSelectValue,
@@ -70,7 +71,7 @@ export function EditProfileScreen() {
   const [age, setAge] = useState(session?.age ?? "");
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [photoPreviewUri, setPhotoPreviewUri] = useState<string | null>(null);
-  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [pendingPhoto, setPendingPhoto] = useState<PickedProfileImage | null>(null);
 
   const citiesQ = useCitiesForProvinceQuery(provinceId);
   const cityOptions = citiesQ.data ?? [];
@@ -176,7 +177,7 @@ export function EditProfileScreen() {
       const picked = await pickProfileImageFromLibrary();
       if (!picked) return;
       setPhotoPreviewUri(picked.previewUri);
-      setPhotoBase64(picked.base64);
+      setPendingPhoto(picked);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       if (msg.toLowerCase().includes("permission")) {
@@ -192,18 +193,28 @@ export function EditProfileScreen() {
 
   function onClearPendingPhoto() {
     setPhotoPreviewUri(null);
-    setPhotoBase64(null);
+    setPendingPhoto(null);
   }
 
   async function onSubmit() {
     if (!runValidation()) return;
     try {
+      let pictureUrl: string | null | undefined;
+      if (pendingPhoto) {
+        pictureUrl = await uploadImageViaPresignedUrl({
+          localUri: pendingPhoto.previewUri,
+          fileName: pendingPhoto.fileName,
+          fileType: pendingPhoto.mimeType,
+          folder: "profiles",
+          fileSize: pendingPhoto.fileSize,
+        });
+      }
       await updateProfile.mutateAsync({
         uName: name.trim(),
         age: age.trim(),
         cID: cityId,
         gender,
-        picture: photoBase64,
+        picture: pictureUrl,
       });
       appAlert(t("editProfile.successTitle"), t("editProfile.successBody"), [
         { text: t("common.ok"), onPress: () => navigation.goBack() },
@@ -310,7 +321,7 @@ export function EditProfileScreen() {
                 {t("editProfile.changePhoto")}
               </Text>
             </Pressable>
-            {photoBase64 ? (
+            {pendingPhoto ? (
               <Pressable
                 onPress={onClearPendingPhoto}
                 className="rounded-full px-4 py-2 active:opacity-80"

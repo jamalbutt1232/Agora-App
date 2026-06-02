@@ -1,0 +1,11 @@
+-- Developer scratch queries — NOT part of database install.
+-- Examples only; many reference legacy names or admin debugging.
+
+-- Active consultations with cities (via compatibility view questionPoll)
+-- SET SESSION group_concat_max_len = 2000000;
+-- SELECT questionPoll.questionPollID, QuestionText, creationdate, enddate,
+--        resultsPublic, seeResultsbeforeVoting, isActive,
+--        GROUP_CONCAT(cityID) AS cities
+-- FROM questionPoll
+-- JOIN questionPollLocations ON questionPoll.questionPollID = questionPollLocations.questionPollID
+-- GROUP BY questionPoll.questionPollID;

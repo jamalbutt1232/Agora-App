@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth.dart';
 import '../screens/personDetail_screen.dart';
 import '../dummy_data.dart';
+import '../utils/person_image.dart';
 
 class PersonListItem extends StatefulWidget {
   final String id;
@@ -222,18 +223,16 @@ class _PersonListItemState extends State<PersonListItem> {
                         CircleAvatar(
                           radius: 53,
                           backgroundColor: Theme.of(context).primaryColor,
-                        ),
-                        Container(
-                          margin: EdgeInsets.only(left: 3, top: 3),
-                          width: 100.0,
-                          height: 100.0,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            image: DecorationImage(
-                              fit: BoxFit.cover,
-                              image: NetworkImage(widget.image),
-                            ),
-                          ),
+                          backgroundImage: hasPersonImageUrl(widget.image)
+                              ? NetworkImage(widget.image.trim())
+                              : null,
+                          child: hasPersonImageUrl(widget.image)
+                              ? null
+                              : Icon(
+                                  Icons.person,
+                                  size: 56,
+                                  color: Colors.white,
+                                ),
                         ),
                       ],
                     ),

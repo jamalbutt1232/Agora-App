@@ -59,6 +59,33 @@ def s3_public_base_url() -> str:
     ).rstrip("/")
 
 
+def r2_access_key_id() -> str:
+    return _env("R2_ACCESS_KEY_ID", "")
+
+
+def r2_secret_access_key() -> str:
+    return _env("R2_SECRET_ACCESS_KEY", "")
+
+
+def r2_token() -> str:
+    """Optional session token for temporary R2 credentials."""
+    return _env("R2_TOKEN", "")
+
+
+def r2_bucket_name() -> str:
+    return _env("R2_BUCKET_NAME", "")
+
+
+def r2_endpoint() -> str:
+    """Jurisdiction-specific R2 S3 API endpoint (e.g. https://<account>.r2.cloudflarestorage.com)."""
+    return _env("R2_ENDPOINT", "").rstrip("/")
+
+
+def r2_public_url() -> str:
+    """Public or custom domain base URL for readable object URLs."""
+    return _env("R2_PUBLIC_URL", "").rstrip("/")
+
+
 def mail_server() -> str:
     return _env("MAIL_SERVER", "smtp.gmail.com")
 

@@ -32,6 +32,7 @@ import {
   surveyUserRating,
   surveyVoteCounts,
 } from "../../services/surveyService";
+import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
 import { surveyListKey, surveyRowId } from "../../utils/listKeys";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "SurveysList">;
@@ -77,7 +78,7 @@ export function SurveysListScreen() {
       surveyId,
       surveyText: item.surveyText,
       questionText: item.questionText ?? item.surveyText,
-      details: item.details ?? "",
+      details: ballotDetailsForDisplay(item.details) ?? "",
       endDate: item.endDate,
       responseType: rt,
       topicNameKey: item.topicNameKey,
@@ -189,7 +190,9 @@ export function SurveysListScreen() {
             </Text>
           </View>
         }
-        renderItem={({ item }) => (
+        renderItem={({ item }) => {
+          const displayDetails = ballotDetailsForDisplay(item.details);
+          return (
             <Pressable
               onPress={() => openSurvey(item)}
               className="mx-4 mb-3 overflow-hidden active:opacity-95"
@@ -219,7 +222,7 @@ export function SurveysListScreen() {
                   {item.questionText ?? item.surveyText}
                 </Text>
                 {isScaleResponseType(item.responseType) ? (
-                  <View className="mt-2 flex-row flex-wrap gap-2">
+                  <View className="mt-5 flex-row flex-wrap gap-4 items-center">
                     {surveyScaleStats(item).avg != null ? (
                       <Text
                         className="rounded-full px-2.5 py-1 text-xs font-semibold"
@@ -241,17 +244,17 @@ export function SurveysListScreen() {
                       </Text>
                     ) : null}
                   </View>
-                ) : item.details ? (
+                ) : displayDetails ? (
                   <Text
                     className="mt-2 text-[15px] leading-5"
                     style={{ color: APP_INK_MUTED }}
                     numberOfLines={2}
                   >
-                    {item.details}
+                    {displayDetails}
                   </Text>
                 ) : null}
                 <View
-                  className={`flex-row items-start ${item.details ? "mt-3" : ""}`}
+                  className={`flex-row items-start mt-5 ${displayDetails ? "mt-3" : ""}`}
                 >
                   <MaterialIcons
                     name="event"
@@ -270,7 +273,8 @@ export function SurveysListScreen() {
                 </View>
               </View>
             </Pressable>
-        )}
+          );
+        }}
       />
     </View>
   );

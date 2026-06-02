@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 
 import '../providers/auth.dart';
 import '../models/questionCard.dart';
+import '../utils/ballot_display.dart';
 
 class AllQuestionScreen extends StatefulWidget {
   static const String route = '/AllQuestionScreen';
@@ -90,7 +91,7 @@ class _AllQuestionScreenState extends State<AllQuestionScreen> {
           _questions.add(QuestionCard(
             questionID: element['questionPollID'].toString(),
             text: element['QuestionText'],
-            propossed: element['details'],
+            propossed: displayBallotDetails(element['details']?.toString()),
             endDate: DateTime.parse(element['endDate']),
           ));
           _questions.sort((m1, m2) {
@@ -217,28 +218,29 @@ class _AllQuestionScreenState extends State<AllQuestionScreen> {
                                 ),
                               ),
                             ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              children: <Widget>[
-                                Container(
-                                  width: mediaQuery.size.width - 85,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(
-                                        left: 8.0, right: 8, top: 8),
-                                    child: Text(
-                                      item.propossed,
-                                      style: TextStyle(
-                                        fontFamily: 'OpenSans',
-                                        fontSize: 18,
-                                        color: Colors.white,
+                            if (item.propossed.isNotEmpty)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                children: <Widget>[
+                                  Container(
+                                    width: mediaQuery.size.width - 85,
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(
+                                          left: 8.0, right: 8, top: 8),
+                                      child: Text(
+                                        item.propossed,
+                                        style: TextStyle(
+                                          fontFamily: 'OpenSans',
+                                          fontSize: 18,
+                                          color: Colors.white,
+                                        ),
+                                        softWrap: true,
+                                        overflow: TextOverflow.fade,
                                       ),
-                                      softWrap: true,
-                                      overflow: TextOverflow.fade,
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[

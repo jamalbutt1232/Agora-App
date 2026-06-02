@@ -1,7 +1,18 @@
 import { apiRoutes } from "../constants/apiRoutes";
 import { useAuthStore } from "../store/authStore";
 
+import { publicFigurePictureUri } from "../utils/imageUri";
+
 import { postUserForm } from "./userFormPost";
+
+function normalizeFigureRow(row: PublicFigureListRow): PublicFigureListRow {
+  const pic =
+    publicFigurePictureUri(
+      (row.picture as string | null | undefined) ??
+        (row.Picture as string | null | undefined),
+    ) ?? null;
+  return { ...row, picture: pic };
+}
 
 export type PublicFigureListRow = {
   figureID: number;
@@ -12,6 +23,10 @@ export type PublicFigureListRow = {
   designation?: string | null;
   cityID?: number | null;
   isGoldenvote?: number | boolean | null;
+  isGoldenVote?: number | boolean | null;
+  goldenVoteUsed?: boolean;
+  hasVoted?: boolean;
+  currentVote?: 0 | 1 | null;
   isLiked?: boolean;
   isDisliked?: boolean;
   [key: string]: unknown;
@@ -20,6 +35,7 @@ export type PublicFigureListRow = {
 export type VoteFrequencyRow = {
   answer: boolean | number | string;
   frequency: number;
+  isGolden?: boolean | number;
 };
 
 export type TrendRow = {
@@ -32,10 +48,15 @@ export type TrendRow = {
 
 export type RankingBlock = { figureID: number; ranking: number };
 
-/** Success body from `POST /user/voteOnPublicFigure` (note the space in `votes remaining`). */
+/** Success body from `POST /user/voteOnPublicFigure`. */
 export type VoteOnPublicFigureResult = {
   ["votes remaining"]?: number;
   message?: string;
+  action?: "created" | "updated";
+  hasVoted?: boolean;
+  currentVote?: 0 | 1 | null;
+  isGoldenVote?: 0 | 1;
+  goldenVoteUsed?: boolean;
 };
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -71,7 +92,7 @@ export async function fetchPublicFigures(): Promise<PublicFigureListRow[]> {
   if (!Array.isArray(raw)) {
     throw new Error("Unexpected response for getPublicFigures");
   }
-  return raw as PublicFigureListRow[];
+  return (raw as PublicFigureListRow[]).map(normalizeFigureRow);
 }
 
 /** Single figure row (`POST /user/getPublicFigure`). */
@@ -82,7 +103,7 @@ export async function fetchPublicFigureDetail(pfID: string | number) {
   if (!Array.isArray(raw)) {
     throw new Error("Unexpected response for getPublicFigure");
   }
-  return raw as PublicFigureListRow[];
+  return (raw as PublicFigureListRow[]).map(normalizeFigureRow);
 }
 
 export async function voteOnPublicFigure(input: {

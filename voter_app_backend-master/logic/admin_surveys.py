@@ -12,7 +12,8 @@ from logic.s3_storage import public_object_url, s3_bucket_name, upload_file_to_s
 from logic.json_safe import json_safe_row
 from logic.request_payload import merged_payload
 from logic.survey_aggregates import admin_survey_aggregate_joins, admin_survey_aggregate_sql
-from logic.survey_response_types import SCALE_TYPES, normalize_response_type
+from logic.survey_response_types import ALL_RESPONSE_TYPES, SCALE_TYPES, normalize_response_type
+from logic.ballot_options import seed_ballot_options
 
 class addSurvey(Resource):
     method_decorators = [token_required]
@@ -32,7 +33,6 @@ class addSurvey(Resource):
         if not sText or not endDate or not srbv or not resultsPublic or not details:
             return {'error': 'empty post variables'}, 400
 
-        from logic.survey_response_types import ALL_RESPONSE_TYPES, normalize_response_type
         responseType = normalize_response_type(responseType)
         if responseType not in ALL_RESPONSE_TYPES:
             return {'error': 'invalid responseType'}, 400
@@ -47,12 +47,12 @@ class addSurvey(Resource):
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         q = '''
-        insert into survey(
-            surveyText, questionText, topicID, responseType,
+        insert into ballot(
+            ballotKind, subtitleText, titleText, topicID, responseType,
             endDate, resultsPublic, seeResultsBeforeVoting, isActive, details
         )
         values (
-            %(sText)s, %(questionText)s, %(topicID)s, %(responseType)s,
+            'SURVEY', %(sText)s, %(questionText)s, %(topicID)s, %(responseType)s,
             %(endDate)s, %(resultsPublic)s, %(seeResultsBeforeVoting)s, True, %(details)s
         );
         '''
@@ -73,6 +73,10 @@ class addSurvey(Resource):
                 },
             )
             rowsAffected = cursor.rowcount
+            ballot_id = cursor.lastrowid
+            if ballot_id:
+                seed_ballot_options(cursor, int(ballot_id), responseType, 'SURVEY')
+            conn.commit()
         except Exception as e:
             conn.close()
             return {'error': 'SQL query fail', 'exception': str(e)}, 500 
@@ -101,8 +105,10 @@ class getSurveys(Resource):
         conn.close()
         for idx, row in enumerate(res):
             res[idx] = json_safe_row(dict(row))
-            res[idx]['creationDate'] = (str(res[idx]['creationDate']))
-            res[idx]['endDate'] = (str(res[idx]['endDate']))
+            created = res[idx].get("creationdate") or res[idx].get("creationDate") or ""
+            ended = res[idx].get("enddate") or res[idx].get("endDate") or ""
+            res[idx]["creationDate"] = str(created)
+            res[idx]["endDate"] = str(ended)
             rt = normalize_response_type(res[idx].get('responseType'))
             res[idx]['responseType'] = rt
             if rt in SCALE_TYPES:
@@ -134,7 +140,7 @@ class deleteSurvey(Resource):
         try:
             cursor.execute(
                 '''
-                delete from survey where surveyID = %(sID)s
+                delete from ballot where ballotID = %(sID)s and ballotKind = 'SURVEY'
                 '''
             , {'sID':sID})
             rc=cursor.rowcount
@@ -207,8 +213,10 @@ class getSurveysFiltered(Resource):
         
         conn.close()
         for idx, row in enumerate(res):
-            res[idx]['creationDate'] = (str(res[idx]['creationDate']))
-            res[idx]['endDate'] = (str(res[idx]['endDate']))
+            created = res[idx].get("creationdate") or res[idx].get("creationDate") or ""
+            ended = res[idx].get("enddate") or res[idx].get("endDate") or ""
+            res[idx]["creationDate"] = str(created)
+            res[idx]["endDate"] = str(ended)
         return  res, 200
 
 

@@ -47,6 +47,8 @@ export type QuestionListRow = {
   creationdate?: string;
   endDate?: string;
   answer?: boolean | number | null;
+  hasVoted?: boolean;
+  userAnswer?: 0 | 1 | null;
   details?: string | null;
   cityID?: number | null;
   [key: string]: unknown;
@@ -93,16 +95,24 @@ export async function fetchQuestionsInCityCount(): Promise<
 /** Whether the signed-in user already answered this consultation row. */
 export function questionUserHasVoted(row: QuestionListRow | undefined): boolean {
   if (!row) return false;
-  const a = row.answer;
-  if (a === 1 || a === true || a === "1") return true;
-  if (a === 0 || a === false || a === "0") return true;
-  return false;
+  return questionUserAnswer(row) != null;
+}
+
+/** Current yes (1) or no (0), or null if not voted. */
+export function questionUserAnswer(
+  row: QuestionListRow | undefined,
+): 0 | 1 | null {
+  if (!row) return null;
+  const a = row.userAnswer ?? row.answer;
+  if (a === 1 || a === true || a === "1") return 1;
+  if (a === 0 || a === false || a === "0") return 0;
+  return null;
 }
 
 export async function voteOnQuestion(input: {
   questionID: number | string;
   vote: 0 | 1;
-}): Promise<{ message?: string }> {
+}): Promise<{ message?: string; action?: "created" | "updated" }> {
   const raw = await postUserForm(apiRoutes.user.voteOnQuestion, {
     questionID: String(input.questionID),
     userID: requireUserId(),
@@ -111,7 +121,7 @@ export async function voteOnQuestion(input: {
   if (typeof raw !== "object" || raw === null) {
     throw new Error("Unexpected response for voteOnQuestion");
   }
-  return raw as { message?: string };
+  return raw as { message?: string; action?: "created" | "updated" };
 }
 
 export async function fetchQuestionVotes(

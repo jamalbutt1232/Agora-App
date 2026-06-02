@@ -3,7 +3,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import type { RouteProp } from "@react-navigation/native";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -35,7 +35,10 @@ import {
   fetchPublicFigureVotes,
   voteOnPublicFigure} from "../../services/publicFigureService";
 import { trendRowsToMerged, voteTallies } from "../../utils/publicFigureCharts";
-import { publicFigureHasVoted } from "../../utils/publicFigureVoteState";
+import {
+  publicFigureCurrentVote,
+  publicFigureGoldenVote,
+} from "../../utils/publicFigureVoteState";
 
 type R = RouteProp<HomeStackParamList, "PublicFigureDetail">;
 
@@ -105,20 +108,29 @@ export function PublicFigureDetailScreen() {
     () => figuresQ.data?.find((f) => f.figureID === figureId),
     [figuresQ.data, figureId],
   );
-  const [hasVoted, setHasVoted] = useState(() => publicFigureHasVoted(listRow));
-
-  useEffect(() => {
-    if (publicFigureHasVoted(listRow)) {
-      setHasVoted(true);
-    }
-  }, [listRow]);
+  const [localVote, setLocalVote] = useState<0 | 1 | null>(null);
+  const [localGolden, setLocalGolden] = useState<boolean | null>(null);
+  const [localGoldenVoteUsed, setLocalGoldenVoteUsed] = useState<boolean | null>(
+    null,
+  );
 
   const detailQ = useQuery({
     queryKey: ["publicFigure", figureId],
     queryFn: () => fetchPublicFigureDetail(figureId),
     staleTime: 60_000,
   });
-  const pictureUri = detailQ.data?.[0]?.picture ?? null;
+  const voteRow = useMemo(
+    () => detailQ.data?.[0] ?? listRow,
+    [detailQ.data, listRow],
+  );
+  const currentVote =
+    localVote ?? publicFigureCurrentVote(voteRow) ?? publicFigureCurrentVote(listRow);
+  const isGolden =
+    localGolden ??
+    (publicFigureGoldenVote(voteRow) || publicFigureGoldenVote(listRow));
+
+  const pictureUri =
+    voteRow?.picture ?? detailQ.data?.[0]?.picture ?? listRow?.picture ?? null;
 
   const votesQ = useQuery({
     queryKey: ["pfVotes", figureId],
@@ -136,26 +148,51 @@ export function PublicFigureDetailScreen() {
   const voteMut = useMutation({
     mutationFn: voteOnPublicFigure,
     onSuccess: (data) => {
+      if (data.currentVote === 0 || data.currentVote === 1) {
+        setLocalVote(data.currentVote);
+      }
+      setLocalGolden(data.isGoldenVote === 1);
+      if (typeof data.goldenVoteUsed === "boolean") {
+        setLocalGoldenVoteUsed(data.goldenVoteUsed);
+      }
+      const isUpdate = data.action === "updated";
+      const title = isUpdate
+        ? t("figureDetail.voteUpdatedTitle")
+        : t("figureDetail.voteOkTitle");
       const left =
         typeof data["votes remaining"] === "number"
           ? t("figureDetail.votesRemaining", {
               count: data["votes remaining"],
             })
           : "";
-      appAlert(
-        t("figureDetail.voteOkTitle"),
-        [data.message, left].filter(Boolean).join("\n"),
-      );
-      setHasVoted(true);
+      appAlert(title, [data.message, left].filter(Boolean).join("\n"));
       void qc.invalidateQueries({ queryKey: ["publicFigures"] });
+      void qc.invalidateQueries({ queryKey: ["publicFigure", figureId] });
       void qc.invalidateQueries({ queryKey: ["pfVotes", figureId] });
       void qc.invalidateQueries({ queryKey: ["pfTrend", figureId] });
       void qc.invalidateQueries({ queryKey: ["pfRanking", figureId] });
     },
     onError: (e: Error) => {
+      const msg = e.message.toLowerCase();
+      if (msg.includes("golden vote already")) {
+        appAlert(t("common.errorTitle"), e.message);
+        return;
+      }
+      if (msg.includes("user out of daily votes")) {
+        appAlert(t("common.errorTitle"), e.message);
+        return;
+      }
       appAlert(t("common.errorTitle"), e.message);
     },
   });
+
+  const goldenVoteUsed =
+    localGoldenVoteUsed ??
+    voteRow?.goldenVoteUsed ??
+    listRow?.goldenVoteUsed ??
+    false;
+  const voteBusy = voteMut.isPending;
+  const goldenDisabled = voteBusy || (goldenVoteUsed && !isGolden);
 
   const likeRanks = rankQ.data?.[0] ?? [];
   const dislikeRanks = rankQ.data?.[1] ?? [];
@@ -172,11 +209,28 @@ export function PublicFigureDetailScreen() {
   );
 
   function castVote(vote: 0 | 1, goldenVote: 0 | 1) {
-    if (hasVoted) return;
+    if (voteBusy) return;
+    if (goldenVote === 1 && goldenDisabled) {
+      appAlert(
+        t("common.errorTitle"),
+        t("figureDetail.goldenUnavailableHint"),
+      );
+      return;
+    }
+    setLocalVote(vote);
+    setLocalGolden(goldenVote === 1);
+    if (goldenVote === 0) {
+      setLocalGolden(false);
+      if (isGolden) {
+        setLocalGoldenVoteUsed(false);
+      }
+    }
     voteMut.mutate({ figureID: figureId, vote, goldenVote });
   }
 
-  const voteDisabled = hasVoted || voteMut.isPending;
+  const likeSelected = currentVote === 1 && !isGolden;
+  const dislikeSelected = currentVote === 0 && !isGolden;
+  const goldenSelected = isGolden === true;
 
   const chartsLoading =
     votesQ.isPending || trendQ.isPending || rankQ.isPending;
@@ -234,12 +288,13 @@ export function PublicFigureDetailScreen() {
         <View className="gap-2.5 px-3 py-3">
           <Pressable
             onPress={() => castVote(1, 0)}
-            disabled={voteDisabled}
+            disabled={voteBusy}
             className="flex-row items-center justify-center rounded-[12px] border py-3 active:opacity-90"
             style={{
-              borderColor: `${APP_PRIMARY}35`,
-              backgroundColor: APP_SURFACE_LAVENDER,
-              opacity: voteDisabled ? 0.5 : 1,
+              borderColor: likeSelected ? APP_PRIMARY : `${APP_PRIMARY}35`,
+              backgroundColor: likeSelected ? `${APP_PRIMARY}18` : APP_SURFACE_LAVENDER,
+              borderWidth: likeSelected ? 2 : 1,
+              opacity: voteBusy ? 0.6 : 1,
             }}
           >
             <MaterialIcons name="thumb-up" size={22} color={APP_PRIMARY} />
@@ -252,9 +307,14 @@ export function PublicFigureDetailScreen() {
           </Pressable>
           <Pressable
             onPress={() => castVote(0, 0)}
-            disabled={voteDisabled}
-            className="flex-row items-center justify-center rounded-[12px] border border-red-200 bg-red-50 py-3 active:opacity-90"
-            style={{ opacity: voteDisabled ? 0.5 : 1 }}
+            disabled={voteBusy}
+            className="flex-row items-center justify-center rounded-[12px] border py-3 active:opacity-90"
+            style={{
+              borderColor: dislikeSelected ? "#b91c1c" : "#fecaca",
+              backgroundColor: dislikeSelected ? "#FEE2E2" : "#FEF2F2",
+              borderWidth: dislikeSelected ? 2 : 1,
+              opacity: voteBusy ? 0.6 : 1,
+            }}
           >
             <MaterialIcons name="thumb-down" size={22} color="#b91c1c" />
             <Text className="ml-2 text-[15px] font-heading text-red-800">
@@ -263,9 +323,14 @@ export function PublicFigureDetailScreen() {
           </Pressable>
           <Pressable
             onPress={() => castVote(1, 1)}
-            disabled={voteDisabled}
-            className="flex-row items-center justify-center rounded-[12px] border border-amber-300 bg-amber-50 py-3 active:opacity-90"
-            style={{ opacity: voteDisabled ? 0.5 : 1 }}
+            disabled={goldenDisabled}
+            className="flex-row items-center justify-center rounded-[12px] border py-3 active:opacity-90"
+            style={{
+              borderColor: goldenSelected ? "#d97706" : "#fcd34d",
+              backgroundColor: goldenSelected ? "#FEF3C7" : "#FFFBEB",
+              borderWidth: goldenSelected ? 2 : 1,
+              opacity: goldenDisabled ? 0.5 : 1,
+            }}
           >
             <MaterialIcons name="star" size={22} color="#d97706" />
             <Text className="ml-2 text-[15px] font-heading text-amber-900">
@@ -273,7 +338,7 @@ export function PublicFigureDetailScreen() {
             </Text>
           </Pressable>
         </View>
-        {hasVoted ? (
+        {currentVote != null ? (
           <View className="px-3 pb-3">
             <View
               className="rounded-[10px] px-3 py-2.5"
@@ -283,9 +348,19 @@ export function PublicFigureDetailScreen() {
                 className="text-center text-sm leading-5"
                 style={{ color: APP_PRIMARY }}
               >
-                {t("figureDetail.alreadyVotedHint")}
+                {t("figureDetail.changeVoteHint")}
               </Text>
             </View>
+          </View>
+        ) : null}
+        {goldenVoteUsed && !goldenSelected ? (
+          <View className="px-3 pb-3">
+            <Text
+              className="text-center text-xs leading-5"
+              style={{ color: APP_INK_MUTED }}
+            >
+              {t("figureDetail.goldenUnavailableHint")}
+            </Text>
           </View>
         ) : null}
         {voteMut.isPending ? (
@@ -308,7 +383,21 @@ export function PublicFigureDetailScreen() {
                 message={votesErr}
               />
             ) : (
-              <ApprovalIndexCard likes={tallies.likes} dislikes={tallies.dislikes} />
+              <>
+                <ApprovalIndexCard likes={tallies.likes} dislikes={tallies.dislikes} />
+                {tallies.goldenVotes > 0 ? (
+                  <View className="mt-2 px-1">
+                    <Text
+                      className="text-center text-sm"
+                      style={{ color: APP_INK_MUTED }}
+                    >
+                      {t("figureDetail.goldenVotesCount", {
+                        count: tallies.goldenVotes,
+                      })}
+                    </Text>
+                  </View>
+                ) : null}
+              </>
             )}
           </View>
 

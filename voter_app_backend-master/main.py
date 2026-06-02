@@ -19,6 +19,7 @@ from random import randint, seed
 from werkzeug.exceptions import HTTPException
 from logic.userAuth import userAuthBp
 from logic.adminCore import adminCoreBp
+from logic.media_routes import register_media_routes
 from logic.userCore import userCoreBp
 from logic.adminAuth import adminAuthBp
 import boto3, botocore
@@ -113,6 +114,8 @@ class webhook(Resource):
 
 
 api.add_resource(webhook, '/webhook')
+
+register_media_routes(api)
 
 
 

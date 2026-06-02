@@ -13,7 +13,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { AvatarImage } from "../../components/common/AvatarImage";
+import { PublicFigureCard } from "../../components/cards/PublicFigureCard";
 import {
   APP_CANVAS,
   APP_CARD_SHELL,
@@ -314,8 +314,14 @@ export function HomeScreen() {
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View className="flex-row gap-3 pb-1">
                     {figuresQ.data.slice(0, 16).map((f, index) => (
-                      <Pressable
+                      <PublicFigureCard
                         key={figureListKey(f as Record<string, unknown>, index)}
+                        variant="compact"
+                        name={f.PFname}
+                        designation={f.designation}
+                        picture={f.picture}
+                        isLiked={f.isLiked}
+                        isDisliked={f.isDisliked}
                         onPress={() =>
                           navigation.navigate("PublicFigureDetail", {
                             figureId: f.figureID,
@@ -323,47 +329,7 @@ export function HomeScreen() {
                             designation: f.designation ?? undefined,
                           })
                         }
-                        className="w-[158] p-3 active:opacity-90"
-                        style={APP_CARD_SHELL}
-                      >
-                        <AvatarImage
-                          uri={f.picture}
-                          size={36}
-                          style={{ marginBottom: 8 }}
-                          iconSize={20}
-                        />
-                        <Text
-                          numberOfLines={2}
-                          className="font-button text-sm text-neutral-900"
-                        >
-                          {f.PFname}
-                        </Text>
-                        {f.designation ? (
-                          <Text
-                            numberOfLines={1}
-                            className="mt-1 text-xs"
-                            style={{ color: APP_INK_MUTED }}
-                          >
-                            {f.designation}
-                          </Text>
-                        ) : null}
-                        <View className="mt-2 min-h-[22px] flex-row items-center gap-2">
-                          {f.isLiked ? (
-                            <MaterialIcons
-                              name="thumb-up"
-                              size={18}
-                              color={APP_PRIMARY}
-                            />
-                          ) : null}
-                          {f.isDisliked ? (
-                            <MaterialIcons
-                              name="thumb-down"
-                              size={18}
-                              color="#b91c1c"
-                            />
-                          ) : null}
-                        </View>
-                      </Pressable>
+                      />
                     ))}
                   </View>
                 </ScrollView>

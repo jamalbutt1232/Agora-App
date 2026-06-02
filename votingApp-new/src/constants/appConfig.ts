@@ -143,4 +143,5 @@ const googleWebClientId =
 export const appConfig = {
   apiBaseUrl: resolvedApiBaseUrl,
   googleWebClientId,
+  r2PublicUrl: process.env.EXPO_PUBLIC_R2_PUBLIC_URL?.trim().replace(/\/$/, "") ?? "",
 } as const;

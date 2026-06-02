@@ -18,9 +18,11 @@ export function SkeletonFigureRow() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View className="flex-row gap-3 pb-1">
           {Array.from({ length: 4 }, (_, i) => (
-            <View key={i} className="w-[158] p-3" style={APP_CARD_SHELL}>
-              <Skeleton width={36} height={36} borderRadius={18} />
-              <View className="mt-2 gap-2">
+            <View key={i} className="w-[158] overflow-hidden" style={APP_CARD_SHELL}>
+              <View className="items-center px-3 pb-2 pt-3">
+                <Skeleton width={64} height={64} borderRadius={32} />
+              </View>
+              <View className="px-3 pb-3 gap-2">
                 <SkeletonLine width="80%" height={12} />
                 <SkeletonLine width="55%" height={10} />
               </View>

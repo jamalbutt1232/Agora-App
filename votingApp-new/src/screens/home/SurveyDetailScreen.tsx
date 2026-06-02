@@ -1,4 +1,5 @@
 import { appAlert } from "../../utils/appAlert";
+import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -97,6 +98,7 @@ export function SurveyDetailScreen() {
     [surveysQ.data, params.surveyId],
   );
 
+  const displayDetails = ballotDetailsForDisplay(params.details);
   const responseType = params.responseType ?? "BINARY_NULLABLE";
   const isScale = isScaleResponseType(responseType);
   const isLikert = responseType === "LIKERT_5";
@@ -227,12 +229,12 @@ export function SurveyDetailScreen() {
           <Text className="mt-1 text-[22px] font-heading leading-8 text-neutral-900">
             {question}
           </Text>
-          {params.details ? (
+          {displayDetails ? (
             <Text
               className="mt-2 text-base leading-6"
               style={{ color: APP_INK_MUTED }}
             >
-              {params.details}
+              {displayDetails}
             </Text>
           ) : null}
         </View>

@@ -69,7 +69,7 @@ def checkoutSessionCompleted(sessionID):
 
         mycursor.execute(
             """
-            update users set premiumUser = 1, dailyVotes = 30
+            update users set premiumUser = 1
             where userID = %(userID)s
             """,
             {"userID": userID},

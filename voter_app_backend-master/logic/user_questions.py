@@ -5,15 +5,55 @@ from flask import request
 from flask_restful import Resource
 
 from logic.db import DB
-from logic.jwt_auth import token_required
+from logic.json_safe import json_safe_row
+from logic.jwt_auth import decode_citizen_user_id, token_required
+from logic.procedure_call import call_procedure_out_stat
 from logic.request_payload import merged_payload
+from logic.sql_errors import sql_error_response
+
+
+def _pick_field(row: dict, *keys: str, default=""):
+    """First matching key (handles Schema V2 view alias casing)."""
+    for key in keys:
+        if key in row and row[key] is not None:
+            return row[key]
+    return default
 
 
 def _format_question_rows(rows):
+    """Normalize date fields; tolerate missing keys after Schema V2 view changes."""
     for idx, row in enumerate(rows):
-        rows[idx]["creationdate"] = str(rows[idx]["creationdate"])
-        rows[idx]["endDate"] = str(rows[idx]["endDate"])
+        r = json_safe_row(dict(row))
+        created = _pick_field(r, "creationdate", "creationDate")
+        end = _pick_field(r, "endDate", "enddate")
+        r["creationdate"] = str(created) if created != "" else ""
+        r["endDate"] = str(end) if end != "" else ""
+        rows[idx] = _annotate_question_vote(r)
     return rows
+
+
+def _normalize_vote_answer(value):
+    if value is None:
+        return None
+    if isinstance(value, bytes):
+        return 1 if value in (b"\x01", b"\x01\x00") else 0
+    if value is True:
+        return 1
+    if value is False:
+        return 0
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _annotate_question_vote(row: dict) -> dict:
+    answer = _normalize_vote_answer(row.get("answer"))
+    has_voted = answer is not None
+    row["answer"] = answer
+    row["hasVoted"] = has_voted
+    row["userAnswer"] = answer if has_voted else None
+    return row
 
 
 class getAllQuestions(Resource):
@@ -33,7 +73,7 @@ class getAllQuestions(Resource):
             cursor.execute(
                 """
                select questionPoll.questionPollID, QuestionText, picture, creationdate,
-                      endDate, answer, details, users.cityID
+                      enddate, answer, details, users.cityID
                from questionPoll
                left join (
                    select * from questionPollVotes where userID = %(userID)s
@@ -49,7 +89,7 @@ class getAllQuestions(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return sql_error_response(e, context="getAllQuestions")
         return _format_question_rows(res), 200
 
 
@@ -68,25 +108,35 @@ class getQuestionByCity(Resource):
         except (TypeError, ValueError):
             return {"error": "invalid cityID"}, 400
 
+        try:
+            user_id = decode_citizen_user_id()
+        except Exception as e:
+            return {"error": "invalid token", "exception": str(e)}, 403
+
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
             cursor.execute(
                 """
                 select questionPoll.questionPollID, QuestionText, picture,
-                       creationdate, details, endDate
+                       creationdate, details, enddate, resultsPublic,
+                       seeResultsbeforeVoting, isActive,
+                       qpv.answer
                 from questionPoll
                 join questionPollLocations
                     on questionPoll.questionPollID = questionPollLocations.questionPollID
+                left join questionPollVotes qpv
+                    on qpv.questionPollID = questionPoll.questionPollID
+                   and qpv.userID = %(userID)s
                 where cityID = %(cityID)s and isActive = 1
                 """,
-                {"cityID": city_id_int},
+                {"cityID": city_id_int, "userID": user_id},
             )
             res = cursor.fetchall()
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return sql_error_response(e, context="getQuestionByCity")
 
         return _format_question_rows(res), 200
 
@@ -122,8 +172,18 @@ class voteOnQuestion(Resource):
         cursor = conn.cursor(dictionary=True)
 
         try:
-            cursor.execute("SET @stat = 0")
             cursor.execute(
+                """
+                SELECT 1 AS ok FROM ballotVote
+                WHERE userID = %(userID)s AND ballotID = %(ballotID)s
+                LIMIT 1
+                """,
+                {"userID": userID, "ballotID": qID},
+            )
+            had_existing = cursor.fetchone() is not None
+
+            res = call_procedure_out_stat(
+                cursor,
                 """
                 CALL voteOnQuestion(
                     %(userID)s,
@@ -138,13 +198,6 @@ class voteOnQuestion(Resource):
                     "vote": vote,
                 },
             )
-            cursor.execute("SELECT @stat AS stat")
-            stat_row = cursor.fetchone()
-            if isinstance(stat_row, dict):
-                res = stat_row["stat"]
-            else:
-                res = stat_row[0]
-            res = int(res)
             try:
                 conn.commit()
             except Exception:
@@ -152,13 +205,12 @@ class voteOnQuestion(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return sql_error_response(e, context="voteOnQuestion")
 
         if res == -1:
             return {"error": "quiz expired or not active"}, 400
-        if res == -2:
-            return {"error": "vote already exists"}, 400
-        return {"message": "vote casted"}, 200
+        action = "updated" if res == 2 else "created"
+        return {"message": f"vote {action}", "action": action}, 200
 
 
 class getQuestionVotes(Resource):
@@ -191,7 +243,7 @@ class getQuestionVotes(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return sql_error_response(e, context="getQuestionVotes")
         return res, 200
 
 
@@ -213,7 +265,7 @@ class questionsInCityCount(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return sql_error_response(e, context="questionsInCityCount")
         return ret, 200
 
 

@@ -2,8 +2,26 @@
 from flask_restful import Resource
 
 from logic.db import DB
-from logic.jwt_auth import token_required
+from logic.jwt_auth import decode_citizen_user_id, token_required
+from logic.procedure_call import call_procedure_out_stat
 from logic.request_payload import merged_payload
+from logic.sql_errors import sql_error_response
+from logic.vote_limits import fetch_public_figure_vote_state, golden_vote_used
+
+
+def _normalize_bit(value):
+    if value is None:
+        return 0
+    if isinstance(value, bytes):
+        return 1 if value in (b"\x01", b"\x01\x00") else 0
+    if value is True:
+        return 1
+    if value is False:
+        return 0
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
 
 
 class voteOnPublicFigure(Resource):
@@ -34,7 +52,10 @@ class voteOnPublicFigure(Resource):
             pfID = int(pfID)
             vote = int(vote)
             goldenVote = int(goldenVote)
-        except Exception as e:
+            token_user_id = decode_citizen_user_id()
+            if token_user_id != userID:
+                return {"error": "user mismatch"}, 403
+        except ValueError as e:
             return {"error": "invalid post variables", "exception": str(e)}, 400
 
         if vote not in [0, 1]:
@@ -46,8 +67,18 @@ class voteOnPublicFigure(Resource):
         cursor = conn.cursor(dictionary=True)
 
         try:
-            cursor.execute("SET @stat = 0")
             cursor.execute(
+                """
+                SELECT 1 AS ok FROM publicFigureVotes
+                WHERE userID = %(userID)s AND figureID = %(figureID)s
+                LIMIT 1
+                """,
+                {"userID": userID, "figureID": pfID},
+            )
+            had_existing = cursor.fetchone() is not None
+
+            res = call_procedure_out_stat(
+                cursor,
                 """
                 CALL addVote(
                     %(userID)s,
@@ -64,13 +95,18 @@ class voteOnPublicFigure(Resource):
                     "goldenVote": goldenVote,
                 },
             )
-            cursor.execute("SELECT @stat AS stat")
-            stat_row = cursor.fetchone()
-            if isinstance(stat_row, dict):
-                res = stat_row["stat"]
-            else:
-                res = stat_row[0]
-            res = int(res)
+            if res == -4:
+                conn.close()
+                return {"error": "user not found"}, 400
+            if res == -1:
+                conn.close()
+                return {"error": "user out of daily votes"}, 400
+            if res == -3:
+                conn.close()
+                return {"error": "Golden vote already casted"}, 400
+
+            vote_state = fetch_public_figure_vote_state(cursor, userID, pfID)
+            used_golden = golden_vote_used(cursor, userID)
             try:
                 conn.commit()
             except Exception:
@@ -78,15 +114,22 @@ class voteOnPublicFigure(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            err = str(e).lower()
+            if "1062" in err and "publicfigurevotinghistory" in err:
+                return {"error": "vote already exists"}, 400
+            return sql_error_response(e, context="voteOnPublicFigure")
 
-        if res == -1:
-            return {"error": "user out of daily votes"}, 400
-        if res == -2:
-            return {"error": "vote already exists"}, 400
-        if res == -3:
-            return {"error": "Golden vote already casted"}, 400
-        return {"votes remaining": res, "message": "vote casted"}, 200
+        action = "updated" if had_existing else "created"
+        message = f"vote {action}"
+        return {
+            "votes remaining": res,
+            "message": message,
+            "action": action,
+            "hasVoted": vote_state["hasVoted"],
+            "currentVote": vote_state["currentVote"],
+            "isGoldenVote": vote_state["isGoldenVote"],
+            "goldenVoteUsed": used_golden,
+        }, 200
 
 
 class getPublicFigureVotes(Resource):
@@ -105,17 +148,29 @@ class getPublicFigureVotes(Resource):
         try:
             cursor.execute(
                 """
-                select answer, count(*) as frequency from publicFigureVotes
-                where figureID = %(figureID)s
-                group by answer
+                SELECT answer, COALESCE(isGoldenvote, 0) AS isGolden,
+                       COUNT(*) AS frequency
+                FROM publicFigureVotes
+                WHERE figureID = %(figureID)s
+                GROUP BY answer, isGolden
                 """,
                 {"figureID": figureID},
             )
-            res = cursor.fetchall()
+            rows = cursor.fetchall()
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return sql_error_response(e, context="getPublicFigureVotes")
+
+        res = []
+        for row in rows:
+            res.append(
+                {
+                    "answer": _normalize_bit(row.get("answer")),
+                    "isGolden": _normalize_bit(row.get("isGolden")),
+                    "frequency": int(row.get("frequency") or 0),
+                }
+            )
         return res, 200
 
 
@@ -149,7 +204,7 @@ class getPublicFigureTrend(Resource):
             ret = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return sql_error_response(e, context="getPublicFigureTrend")
         conn.close()
         for idx, row in enumerate(ret):
             ret[idx]["recordDate"] = str(ret[idx]["recordDate"])

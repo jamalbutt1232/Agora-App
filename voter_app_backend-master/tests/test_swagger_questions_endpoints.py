@@ -59,7 +59,7 @@ def test_get_question_votes(
 
 
 @pytest.mark.integration
-def test_vote_on_question_or_duplicate(
+def test_vote_on_question_create_or_update(
     client,
     require_db,
     verified_test_user,
@@ -74,12 +74,10 @@ def test_vote_on_question_or_duplicate(
     r = form_post(client, "/user/voteOnQuestion", payload, token=auth_token)
     data = assert_safe_api_response(r, allowed_status=(200, 400))
     if r.status_code == 400:
-        assert data.get("error") in (
-            "vote already exists",
-            "quiz expired or not active",
-        )
+        assert data.get("error") in ("quiz expired or not active",)
     else:
-        assert data.get("message") == "vote casted"
+        assert data.get("message") in ("vote created", "vote updated")
+        assert data.get("action") in ("created", "updated")
 
 
 @pytest.mark.integration

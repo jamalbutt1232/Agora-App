@@ -4,6 +4,7 @@ from flask_restful import Resource
 from logic.db import DB
 from logic.json_safe import json_safe_data, json_safe_row
 from logic.jwt_auth import token_required
+from logic.procedure_call import call_procedure_out_stat
 from logic.request_payload import merged_payload
 from logic.survey_aggregates import MIN_BUCKET_SIZE, build_breakdown
 from logic.survey_response_types import (
@@ -17,8 +18,8 @@ _HIDDEN = "hidden"
 
 def _format_survey_row(row: dict) -> dict:
     row = json_safe_row(dict(row))
-    row["creationDate"] = str(row.get("creationDate", ""))
-    row["endDate"] = str(row.get("endDate", ""))
+    row["creationDate"] = str(row.get("creationDate") or row.get("creationdate") or "")
+    row["endDate"] = str(row.get("endDate") or row.get("enddate") or "")
     rt = normalize_response_type(row.get("responseType"))
     row["responseType"] = rt
     if rt in SCALE_TYPES:
@@ -43,7 +44,7 @@ def _format_survey_row(row: dict) -> dict:
 def _apply_results_visibility(rows: list[dict]) -> None:
     for idx, row in enumerate(rows):
         results_public = row.get("resultsPublic")
-        see_before_voting = row.get("seeResultsBeforeVoting")
+        see_before_voting = row.get("seeResultsBeforeVoting") or row.get("seeResultsbeforeVoting")
         user_has_voted = row.get("user_has_voted")
         if results_public == 0 or (user_has_voted == 0 and see_before_voting == 1):
             for key in (
@@ -92,10 +93,10 @@ class getSurveys(Resource):
                     st.sortOrder AS topicSortOrder,
                     st.nameKey AS topicNameKey,
                     s.responseType,
-                    s.creationDate,
-                    s.endDate,
+                    s.creationdate,
+                    s.enddate,
                     s.resultsPublic,
-                    s.seeResultsBeforeVoting,
+                    s.seeResultsbeforeVoting,
                     s.isActive,
                     uv.answer AS user_answer,
                     CASE WHEN uv.userID IS NOT NULL THEN 1 ELSE 0 END AS user_has_voted,
@@ -139,7 +140,7 @@ class getSurveys(Resource):
                     WHERE answer IN (0, 1) OR answer IS NULL
                     GROUP BY surveyID
                 ) AS bin ON bin.surveyID = s.surveyID
-                ORDER BY COALESCE(st.sortOrder, 999), s.creationDate DESC
+                ORDER BY COALESCE(st.sortOrder, 999), s.creationdate DESC
                 """,
                 {"userid": userID},
             )
@@ -196,19 +197,13 @@ class voteOnSurvey(Resource):
                 conn.close()
                 return {"error": parse_err}, 400
 
-            cursor.execute("SET @stat = 0")
-            cursor.execute(
+            res = call_procedure_out_stat(
+                cursor,
                 """
                 CALL voteSurvey(%(userID)s, %(sID)s, %(answer)s, @stat)
                 """,
                 {"userID": userID, "sID": sID, "answer": answer},
             )
-            cursor.execute("SELECT @stat AS stat")
-            stat_row = cursor.fetchone()
-            if isinstance(stat_row, dict):
-                res = int(stat_row["stat"])
-            else:
-                res = int(stat_row[0])
             conn.commit()
             conn.close()
         except Exception as e:
@@ -253,7 +248,7 @@ class getSurveyResults(Resource):
                     s.surveyID,
                     s.responseType,
                     s.resultsPublic,
-                    s.seeResultsBeforeVoting,
+                    s.seeResultsbeforeVoting,
                     CASE WHEN uv.userID IS NOT NULL THEN 1 ELSE 0 END AS user_has_voted,
                     u.cityID,
                     u.provinceID
@@ -272,7 +267,7 @@ class getSurveyResults(Resource):
                 return {"error": "survey not found"}, 404
 
             results_public = meta.get("resultsPublic")
-            see_before = meta.get("seeResultsBeforeVoting")
+            see_before = meta.get("seeResultsBeforeVoting") or meta.get("seeResultsbeforeVoting")
             user_has_voted = meta.get("user_has_voted")
             visible = results_public != 0 and not (
                 user_has_voted == 0 and see_before == 1

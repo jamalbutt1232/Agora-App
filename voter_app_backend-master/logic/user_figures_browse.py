@@ -1,136 +1,337 @@
 """Citizen API — browse public figures."""
+
 from flask_restful import Resource
 
+
+
 from logic.db import DB
-from logic.jwt_auth import token_required
+
+from logic.jwt_auth import decode_citizen_user_id, token_required
+
 from logic.request_payload import merged_payload
 
+from logic.sql_errors import sql_error_response
+from logic.vote_limits import golden_vote_used
 
-def _annotate_like_flags(rows):
+
+
+def _normalize_bit(value):
+
+    if value is None:
+
+        return None
+
+    if isinstance(value, bytes):
+
+        return 1 if value in (b"\x01", b"\x01\x00") else 0
+
+    if value is True:
+
+        return 1
+
+    if value is False:
+
+        return 0
+
+    try:
+
+        return int(value)
+
+    except (TypeError, ValueError):
+
+        return None
+
+
+
+
+
+def _annotate_like_flags(rows, golden_vote_used_flag=False):
+
     for idx, row in enumerate(rows):
-        rows[idx]["isLiked"] = row["answer"] is True
-        rows[idx]["isDisliked"] = row["answer"] is False
+
+        answer = _normalize_bit(row.get("answer"))
+
+        is_golden_raw = row.get("isGoldenvote")
+
+        is_golden = _normalize_bit(is_golden_raw) == 1
+
+        has_voted = answer is not None
+
+
+
+        rows[idx]["hasVoted"] = has_voted
+
+        rows[idx]["currentVote"] = answer if has_voted else None
+
+        rows[idx]["isGoldenVote"] = 1 if is_golden else 0
+
+        rows[idx]["goldenVoteUsed"] = golden_vote_used_flag
+
+        rows[idx]["isLiked"] = answer == 1 and not is_golden
+
+        rows[idx]["isDisliked"] = answer == 0 and not is_golden
+
     return rows
 
 
+
+
+
 class getPublicFigure(Resource):
+
     method_decorators = [token_required]
 
+
+
     def post(self):
+
         try:
+
             userID = merged_payload()["userID"]
+
         except Exception as e:
+
             return {"error": "incorrect post variables", "exception": str(e)}, 400
+
         if not userID:
+
             return {"error": "empty post variables"}, 400
+
         query = """
+
             select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote
+
             from publicFigure
+
             left join (
+
                 select * from publicFigureVotes where userID = %(userID)s
+
             ) as tt on publicFigure.figureID = tt.figureID
+
         """
+
         conn = DB.connection.get_connection()
+
         cursor = conn.cursor(dictionary=True)
+
         try:
+
             cursor.execute(query, {"userID": userID})
+
             ret = cursor.fetchall()
+
+            used_golden = golden_vote_used(cursor, int(userID))
+
         except Exception as e:
+
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+
+            return sql_error_response(e, context="getPublicFigures")
+
         conn.close()
-        return _annotate_like_flags(ret), 200
+
+        return _annotate_like_flags(ret, used_golden), 200
+
+
+
 
 
 class getPublicFigureDetail(Resource):
+
     method_decorators = [token_required]
 
+
+
     def post(self):
+
         try:
+
             pfID = int(merged_payload()["pfID"])
+
+            userID = decode_citizen_user_id()
+
         except Exception as e:
+
             return {"error": "incorrect post variables", "exception": str(e)}, 400
+
         if not pfID:
+
             return {"error": "empty post variables"}, 400
 
+
+
         conn = DB.connection.get_connection()
+
         cursor = conn.cursor(dictionary=True)
+
         try:
+
             cursor.execute(
+
                 """
-                select publicFigure.figureID, PFname, picture, designation, cityID
+
+                select publicFigure.figureID, PFname, picture, designation, cityID,
+
+                       pfVotes.answer, pfVotes.isGoldenvote
+
                 from publicFigure
+
+                left join publicFigureVotes pfVotes
+
+                  on pfVotes.figureID = publicFigure.figureID
+
+                 and pfVotes.userID = %(userID)s
+
                 where publicFigure.figureID = %(pfID)s
+
                 """,
-                {"pfID": pfID},
+
+                {"pfID": pfID, "userID": userID},
+
             )
+
             results = cursor.fetchall()
+
+            used_golden = golden_vote_used(cursor, userID)
+
         except Exception as e:
+
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+
+            return sql_error_response(e, context="getPublicFigure")
+
         conn.close()
-        return results
+
+        return _annotate_like_flags(results, used_golden)
+
+
+
 
 
 class getVotedThisWeekPublicFigure(Resource):
+
     method_decorators = [token_required]
 
+
+
     def post(self):
+
         try:
+
             userID = merged_payload()["userID"]
+
         except Exception as e:
+
             return {"error": "incorrect post variables", "exception": str(e)}, 400
+
         if not userID:
+
             return {"error": "empty post variables"}, 400
+
         query = """
+
             select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote
+
             from publicFigure
+
             join (
+
                 select * from publicFigureVotes where userID = %(userID)s
+
             ) as tt on publicFigure.figureID = tt.figureID
+
         """
+
         conn = DB.connection.get_connection()
+
         cursor = conn.cursor(dictionary=True)
+
         try:
+
             cursor.execute(query, {"userID": userID})
+
             ret = cursor.fetchall()
+
+            used_golden = golden_vote_used(cursor, int(userID))
+
         except Exception as e:
+
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+
+            return sql_error_response(e, context="getVotedThisWeekPublicFigure")
+
         conn.close()
-        return _annotate_like_flags(ret), 200
+
+        return _annotate_like_flags(ret, used_golden), 200
+
+
+
 
 
 class getNotvotedThisWeek(Resource):
+
     method_decorators = [token_required]
 
+
+
     def post(self):
+
         try:
+
             user_id = int(merged_payload()["userID"])
+
         except Exception as e:
+
             return {"error": "incorrect post variables", "exception": str(e)}, 400
+
         if not user_id:
+
             return {"error": "empty post variables"}, 400
 
+
+
         conn = DB.connection.get_connection()
+
         cursor = conn.cursor(dictionary=True)
+
         try:
+
             cursor.execute(
+
                 """
+
                 select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote
+
                 from publicFigureVotingHistory
+
                 join publicFigure on publicFigureVotingHistory.figureID = publicFigure.figureID
+
                 where publicFigureVotingHistory.userID = %(userID)s
+
                   and publicFigureVotingHistory.voteTime < NOW() - interval 7 day
+
                   and publicFigureVotingHistory.figureID not in (
+
                       select figureID from publicFigureVotes where userID = %(userID)s
+
                   )
+
                 """,
+
                 {"userID": user_id},
+
             )
+
             results = cursor.fetchall()
+
         except Exception as e:
+
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+
+            return sql_error_response(e, context="getNotvotedThisWeek")
+
         conn.close()
+
         return results
+

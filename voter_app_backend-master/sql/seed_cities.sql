@@ -1,3 +1,7 @@
+-- Italian provinces and cities. Run after schema.sql (requires province/city tables).
+
+USE voterApp;
+
 insert into
     province (provinceName)
 values

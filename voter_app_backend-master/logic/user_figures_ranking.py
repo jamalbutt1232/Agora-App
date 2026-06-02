@@ -51,6 +51,7 @@ class mostLikedDisliked(Resource):
                 select publicFigureVotes.figureID, PFname, picture, sum(answer) as likes
                 from publicFigureVotes
                 join publicFigure on publicFigureVotes.figureID = publicFigure.figureID
+                where COALESCE(publicFigureVotes.isGoldenvote, 0) = 0
                 group by publicFigureVotes.figureID
                 order by likes desc
                 limit %(limit)s
@@ -64,6 +65,7 @@ class mostLikedDisliked(Resource):
                        count(userID) - sum(answer) as dislikes
                 from publicFigureVotes
                 join publicFigure on publicFigureVotes.figureID = publicFigure.figureID
+                where COALESCE(publicFigureVotes.isGoldenvote, 0) = 0
                 group by publicFigureVotes.figureID
                 order by dislikes desc
                 limit %(limit)s
@@ -107,6 +109,7 @@ class likesDislikesRanking(Resource):
                            RANK() OVER (order by sum(answer) desc) as ranking
                     from publicFigureVotes
                     join publicFigure on publicFigureVotes.figureID = publicFigure.figureID
+                    where COALESCE(publicFigureVotes.isGoldenvote, 0) = 0
                     group by publicFigureVotes.figureID
                 ) as t1
                 where figureID = %(pfID)s
@@ -121,6 +124,7 @@ class likesDislikesRanking(Resource):
                            RANK() OVER (order by (count(userID) - sum(answer)) desc) as ranking
                     from publicFigureVotes
                     join publicFigure on publicFigureVotes.figureID = publicFigure.figureID
+                    where COALESCE(publicFigureVotes.isGoldenvote, 0) = 0
                     group by publicFigureVotes.figureID
                 ) as t1
                 where figureID = %(pfID)s
