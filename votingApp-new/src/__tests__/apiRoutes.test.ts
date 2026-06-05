@@ -13,4 +13,9 @@ describe("apiRoutes", () => {
     expect(apiRoutes.user.getDbStats).toMatch(/^\/user\//);
     expect(apiRoutes.user.getPublicFigures).toBe("/user/getPublicFigures");
   });
+
+  it("politician paths match Milestone 4 backend", () => {
+    expect(apiRoutes.politician.signup).toBe("/politician/signup");
+    expect(apiRoutes.politician.status).toBe("/politician/status");
+  });
 });

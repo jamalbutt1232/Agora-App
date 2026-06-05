@@ -9,6 +9,7 @@ import { GenericStubScreen } from "../screens/home/GenericStubScreen";
 import { EditProfileScreen } from "../screens/home/EditProfileScreen";
 import { HomeScreen } from "../screens/home/HomeScreen";
 import { PersonListScreen } from "../screens/home/PersonListScreen";
+import { PoliticianRequestScreen } from "../screens/home/PoliticianRequestScreen";
 import { ProfileScreen } from "../screens/home/ProfileScreen";
 import { QuestionDetailScreen } from "../screens/home/QuestionDetailScreen";
 import { QuestionsListScreen } from "../screens/home/QuestionsListScreen";
@@ -93,6 +94,11 @@ export function HomeStackNavigator() {
         name="EditProfile"
         component={EditProfileScreen}
         options={{ title: t("editProfile.title") }}
+      />
+      <Stack.Screen
+        name="PoliticianRequest"
+        component={PoliticianRequestScreen}
+        options={{ title: t("drawer.richiesta") }}
       />
       <Stack.Screen
         name="Stub"

@@ -4,7 +4,6 @@ import { useNavigation } from "@react-navigation/native";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ActivityIndicator,
   Platform,
   Pressable,
   Text,
@@ -35,7 +34,7 @@ import {
 import { useCitizenUpdateProfile } from "../../hooks/useProfile";
 import { useAuthStore } from "../../store/authStore";
 import { validateClaimedAge } from "../../utils/dobSignup";
-import { isRemoteImageUri } from "../../utils/imageUri";
+import { citizenProfilePictureUri } from "../../utils/imageUri";
 import { uploadImageViaPresignedUrl } from "../../services/mediaUploadService";
 import { pickProfileImageFromLibrary, type PickedProfileImage } from "../../utils/profileImagePicker";
 import {
@@ -72,6 +71,7 @@ export function EditProfileScreen() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [photoPreviewUri, setPhotoPreviewUri] = useState<string | null>(null);
   const [pendingPhoto, setPendingPhoto] = useState<PickedProfileImage | null>(null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
 
   const citiesQ = useCitiesForProvinceQuery(provinceId);
   const cityOptions = citiesQ.data ?? [];
@@ -168,14 +168,18 @@ export function EditProfileScreen() {
     return Object.keys(next).length === 0;
   }
 
-  const displayPhotoUri =
-    photoPreviewUri ??
-    (isRemoteImageUri(session?.picture) ? session!.picture! : null);
+  const savedPhotoUri = photoRemoved
+    ? null
+    : citizenProfilePictureUri(session?.picture);
+
+  const displayPhotoUri = photoPreviewUri ?? savedPhotoUri ?? null;
+  const hasDisplayablePhoto = Boolean(displayPhotoUri);
 
   async function onPickPhoto() {
     try {
       const picked = await pickProfileImageFromLibrary();
       if (!picked) return;
+      setPhotoRemoved(false);
       setPhotoPreviewUri(picked.previewUri);
       setPendingPhoto(picked);
     } catch (e) {
@@ -191,22 +195,30 @@ export function EditProfileScreen() {
     }
   }
 
-  function onClearPendingPhoto() {
-    setPhotoPreviewUri(null);
-    setPendingPhoto(null);
+  function onRemovePhoto() {
+    if (pendingPhoto) {
+      setPendingPhoto(null);
+      setPhotoPreviewUri(null);
+      return;
+    }
+    if (savedPhotoUri) {
+      setPhotoRemoved(true);
+      setPhotoPreviewUri(null);
+    }
   }
 
   async function onSubmit() {
     if (!runValidation()) return;
     try {
       let pictureUrl: string | null | undefined;
+      const shouldRemovePhoto = photoRemoved && !pendingPhoto;
+
       if (pendingPhoto) {
         pictureUrl = await uploadImageViaPresignedUrl({
           localUri: pendingPhoto.previewUri,
           fileName: pendingPhoto.fileName,
           fileType: pendingPhoto.mimeType,
           folder: "profiles",
-          fileSize: pendingPhoto.fileSize,
         });
       }
       await updateProfile.mutateAsync({
@@ -215,7 +227,15 @@ export function EditProfileScreen() {
         cID: cityId,
         gender,
         picture: pictureUrl,
+        removePicture: shouldRemovePhoto,
       });
+      setPendingPhoto(null);
+      setPhotoRemoved(false);
+      const saved =
+        citizenProfilePictureUri(
+          pictureUrl ?? useAuthStore.getState().session?.picture,
+        ) ?? null;
+      setPhotoPreviewUri(saved);
       appAlert(t("editProfile.successTitle"), t("editProfile.successBody"), [
         { text: t("common.ok"), onPress: () => navigation.goBack() },
       ]);
@@ -321,9 +341,9 @@ export function EditProfileScreen() {
                 {t("editProfile.changePhoto")}
               </Text>
             </Pressable>
-            {pendingPhoto ? (
+            {hasDisplayablePhoto ? (
               <Pressable
-                onPress={onClearPendingPhoto}
+                onPress={onRemovePhoto}
                 className="rounded-full px-4 py-2 active:opacity-80"
               >
                 <Text className="text-sm text-red-600">

@@ -18,6 +18,14 @@ export const apiRoutes = {
   media: {
     presignedUpload: "/media/presigned-upload",
   },
+  politician: {
+    signup: "/politician/signup",
+    login: "/politician/login",
+    me: "/politician/me",
+    status: "/politician/status",
+    /** TODO(Stripe): checkout placeholder — not implemented on mobile. */
+    paymentCheckout: "/politician/payment/checkout",
+  },
   user: {
     getDbStats: "/user/getDBstats",
     getPublicFigures: "/user/getPublicFigures",

@@ -25,11 +25,11 @@ type StubDrawerKey =
   | "classifica"
   | "scadenza"
   | "preferiti"
-  | "richiesta"
   | "premium";
 
 type DrawerRow =
   | { key: StubDrawerKey; icon: keyof typeof MaterialIcons.glyphMap; kind: "stub" }
+  | { key: "richiesta"; icon: "person-add"; kind: "politician-request" }
   | { key: "ricerca"; icon: "search"; kind: "search" }
   | { key: "esci"; icon: "power-settings-new"; kind: "logout" };
 
@@ -38,7 +38,7 @@ const MENU_ROWS: DrawerRow[] = [
   { key: "ricerca", icon: "search", kind: "search" },
   { key: "scadenza", icon: "schedule", kind: "stub" },
   { key: "preferiti", icon: "favorite", kind: "stub" },
-  { key: "richiesta", icon: "person-add", kind: "stub" },
+  { key: "richiesta", icon: "person-add", kind: "politician-request" },
   { key: "premium", icon: "workspace-premium", kind: "stub" },
 ];
 
@@ -108,6 +108,10 @@ export function HomeDrawer({ visible, onClose }: Props) {
     onClose();
     if (row.kind === "search") {
       navigation.navigate("ConsultationSearch");
+      return;
+    }
+    if (row.kind === "politician-request") {
+      navigation.navigate("PoliticianRequest");
       return;
     }
     if (row.kind === "stub") {

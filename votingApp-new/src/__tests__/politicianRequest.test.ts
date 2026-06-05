@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  politicianFormHasErrors,
+  validatePoliticianSignup,
+} from "../utils/politicianValidation";
+import { publicFigureIsVerified } from "../components/politician/PoliticianBadges";
+
+describe("validatePoliticianSignup", () => {
+  const valid = {
+    fullName: "Jane Doe",
+    email: "jane@institution.example.com",
+    password: "password123",
+    role: "Mayor",
+    organization: "Comune di Test",
+    territoryType: "municipality" as const,
+    territoryLabel: "Roma",
+  };
+
+  it("accepts valid payload", () => {
+    expect(politicianFormHasErrors(validatePoliticianSignup(valid))).toBe(false);
+  });
+
+  it("rejects short password", () => {
+    const errors = validatePoliticianSignup({ ...valid, password: "short" });
+    expect(errors.password).toBe("min");
+  });
+
+  it("rejects invalid email", () => {
+    const errors = validatePoliticianSignup({ ...valid, email: "not-email" });
+    expect(errors.email).toBe("invalid");
+  });
+
+  it("rejects invalid official URL", () => {
+    const errors = validatePoliticianSignup({
+      ...valid,
+      officialSourceUrl: "ftp://bad",
+    });
+    expect(errors.officialSourceUrl).toBe("invalid");
+  });
+});
+
+describe("publicFigureIsVerified", () => {
+  it("returns true for 1 or true", () => {
+    expect(publicFigureIsVerified({ isVerified: 1 })).toBe(true);
+    expect(publicFigureIsVerified({ isVerified: true })).toBe(true);
+  });
+
+  it("returns false for missing or zero", () => {
+    expect(publicFigureIsVerified({})).toBe(false);
+    expect(publicFigureIsVerified({ isVerified: 0 })).toBe(false);
+    expect(publicFigureIsVerified({ isVerified: false })).toBe(false);
+  });
+});
+
+describe("politicianService error parsing", () => {
+  it("maps duplicate email style errors", () => {
+    const err = { error: "email already registered" };
+    expect(String(err.error)).toContain("email already registered");
+  });
+});

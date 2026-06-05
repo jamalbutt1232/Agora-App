@@ -7,14 +7,12 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
+import { initialsFromDisplayName } from "../../utils/imageUri";
 import { AvatarImage } from "../common/AvatarImage";
-
-function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
-}
+import {
+  publicFigureIsVerified,
+  VerifiedCheckBadge,
+} from "../politician/PoliticianBadges";
 
 type VoteFlags = {
   isLiked?: boolean;
@@ -26,6 +24,7 @@ type CompactProps = VoteFlags & {
   name: string;
   designation?: string | null;
   picture?: string | null;
+  isVerified?: boolean | number | null;
   onPress: () => void;
 };
 
@@ -34,6 +33,7 @@ type RowProps = VoteFlags & {
   name: string;
   designation?: string | null;
   picture?: string | null;
+  isVerified?: boolean | number | null;
   onPress: () => void;
 };
 
@@ -41,7 +41,8 @@ export type PublicFigureCardProps = CompactProps | RowProps;
 
 export function PublicFigureCard(props: PublicFigureCardProps) {
   const { name, designation, picture, onPress, isLiked, isDisliked } = props;
-  const initials = initialsFromName(name);
+  const isVerified = publicFigureIsVerified(props);
+  const initials = initialsFromDisplayName(name);
 
   if (props.variant === "compact") {
     return (
@@ -67,12 +68,15 @@ export function PublicFigureCard(props: PublicFigureCardProps) {
           />
         </View>
         <View className="px-3 pb-3 pt-2">
-          <Text
-            numberOfLines={2}
-            className="text-center font-button text-sm text-neutral-900"
-          >
-            {name}
-          </Text>
+          <View className="flex-row flex-wrap items-center justify-center gap-1">
+            <Text
+              numberOfLines={2}
+              className="text-center font-button text-sm text-neutral-900"
+            >
+              {name}
+            </Text>
+            {isVerified ? <VerifiedCheckBadge size="sm" /> : null}
+          </View>
           {designation ? (
             <Text
               numberOfLines={1}
@@ -114,7 +118,10 @@ export function PublicFigureCard(props: PublicFigureCardProps) {
         }}
       />
       <View className="min-w-0 flex-1">
-        <Text className="font-heading text-[16px] text-neutral-900">{name}</Text>
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text className="font-heading text-[16px] text-neutral-900">{name}</Text>
+          {isVerified ? <VerifiedCheckBadge size="sm" /> : null}
+        </View>
         {designation ? (
           <Text
             className="mt-0.5 text-sm"

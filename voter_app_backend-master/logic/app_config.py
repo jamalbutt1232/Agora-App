@@ -86,6 +86,17 @@ def r2_public_url() -> str:
     return _env("R2_PUBLIC_URL", "").rstrip("/")
 
 
+def public_api_base_url() -> str:
+    """Base URL of this API as seen by clients (for /media/object/… profile URLs)."""
+    return _env("PUBLIC_API_BASE_URL", "").rstrip("/")
+
+
+def r2_profile_urls_via_api() -> bool:
+    """When true, presigned uploads return PUBLIC_API_BASE_URL/media/object/… URLs."""
+    raw = _env("R2_PROFILE_URLS_VIA_API", "true").lower()
+    return raw in ("1", "true", "yes", "on")
+
+
 def mail_server() -> str:
     return _env("MAIL_SERVER", "smtp.gmail.com")
 

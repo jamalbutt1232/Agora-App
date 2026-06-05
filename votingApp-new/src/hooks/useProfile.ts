@@ -7,6 +7,7 @@ import {
   saveCitizenSessionJson,
 } from "../services/storageService";
 import { useAuthStore } from "../store/authStore";
+import { citizenProfilePictureUri } from "../utils/imageUri";
 
 export function useCitizenUpdateProfile() {
   const setSession = useAuthStore((s) => s.setSession);
@@ -19,6 +20,7 @@ export function useCitizenUpdateProfile() {
       cID: string;
       gender: string;
       picture?: string | null;
+      removePicture?: boolean;
     }) => {
       const session = useAuthStore.getState().session;
       if (!session) throw new Error("Not logged in");
@@ -29,20 +31,28 @@ export function useCitizenUpdateProfile() {
         cID: input.cID,
         age: input.age,
         picture: input.picture,
+        removePicture: input.removePicture,
       });
-      return { ...input, pictureUrl: result.picture };
+      return {
+        ...input,
+        pictureUrl: input.removePicture
+          ? null
+          : (result.picture ?? input.picture ?? null),
+      };
     },
     onSuccess: async (variables) => {
       const prev = useAuthStore.getState().session;
       if (!prev) return;
+      const rawPicture = variables.removePicture
+        ? null
+        : (variables.pictureUrl ?? variables.picture ?? prev.picture ?? null);
       const next: CitizenSession = {
         ...prev,
         uName: variables.uName,
         age: variables.age,
         cId: variables.cID,
         gender: variables.gender,
-        picture:
-          variables.pictureUrl ?? prev.picture ?? null,
+        picture: citizenProfilePictureUri(rawPicture) ?? rawPicture,
       };
       setSession(next);
       const remember =

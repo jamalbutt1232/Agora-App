@@ -71,6 +71,7 @@ export function PersonListScreen() {
           name={item.PFname}
           designation={item.designation}
           picture={item.picture}
+          isVerified={item.isVerified}
           isLiked={item.isLiked}
           isDisliked={item.isDisliked}
           onPress={() =>

@@ -60,6 +60,7 @@ export type HomeStackParamList = {
   AboutAgora: undefined;
   Profile: undefined;
   EditProfile: undefined;
+  PoliticianRequest: undefined;
   /** Drawer / menu entries not yet migrated. */
   Stub: { title: string; stubKey?: string };
 };

@@ -49,6 +49,23 @@ def test_build_object_key_uses_folder_and_uuid():
     assert key.endswith(".png")
 
 
+def test_public_url_for_key_uses_api_proxy(monkeypatch):
+    monkeypatch.setenv("PUBLIC_API_BASE_URL", "https://api.example.com")
+    monkeypatch.setenv("R2_PROFILE_URLS_VIA_API", "true")
+    monkeypatch.setenv("R2_PUBLIC_URL", "https://cdn.example.com")
+
+    from importlib import reload
+    import logic.app_config as app_config
+    import logic.r2_uploads as r2_uploads
+
+    reload(app_config)
+    reload(r2_uploads)
+
+    url = r2_uploads.public_url_for_key("profiles/abc.jpg")
+    assert url == "https://api.example.com/media/object/profiles/abc.jpg"
+    assert r2_uploads.is_allowed_public_picture_url(url)
+
+
 def test_is_allowed_public_picture_url(monkeypatch):
     monkeypatch.setenv("R2_PUBLIC_URL", "https://cdn.example.com")
     monkeypatch.setenv("S3_PUBLIC_BASE_URL", "https://legacy.example.com")
@@ -64,6 +81,26 @@ def test_is_allowed_public_picture_url(monkeypatch):
     )
     assert not r2_uploads.is_allowed_public_picture_url(
         "https://evil.example.com/x.jpg"
+    )
+
+
+def test_canonical_profile_picture_url_from_r2_endpoint(monkeypatch):
+    monkeypatch.setenv("PUBLIC_API_BASE_URL", "http://153.92.210.215")
+    monkeypatch.setenv("R2_PROFILE_URLS_VIA_API", "true")
+    monkeypatch.setenv("R2_PUBLIC_URL", "https://acct.r2.cloudflarestorage.com")
+    monkeypatch.setenv("R2_ENDPOINT", "https://acct.r2.cloudflarestorage.com")
+
+    from importlib import reload
+    import logic.app_config as app_config
+    import logic.r2_uploads as r2_uploads
+
+    reload(app_config)
+    reload(r2_uploads)
+
+    raw = "https://acct.r2.cloudflarestorage.com/profiles/abc-123.jpg"
+    assert r2_uploads.is_allowed_public_picture_url(raw)
+    assert r2_uploads.canonical_profile_picture_url(raw) == (
+        "http://153.92.210.215/media/object/profiles/abc-123.jpg"
     )
 
 
@@ -87,6 +124,8 @@ def test_create_presigned_upload_success(monkeypatch):
     monkeypatch.setenv("R2_ENDPOINT", "https://example.r2.cloudflarestorage.com")
     monkeypatch.setenv("R2_BUCKET_NAME", "test-bucket")
     monkeypatch.setenv("R2_PUBLIC_URL", "https://cdn.example.com")
+    monkeypatch.delenv("PUBLIC_API_BASE_URL", raising=False)
+    monkeypatch.setenv("R2_PROFILE_URLS_VIA_API", "false")
 
     from importlib import reload
     import logic.app_config as app_config

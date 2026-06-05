@@ -1,0 +1,183 @@
+"""Shared politician account helpers (Milestone 4)."""
+from __future__ import annotations
+
+from datetime import date, datetime, timedelta
+from typing import Any
+
+VALID_ACCOUNT_STATUSES = frozenset(
+    {
+        "registered",
+        "payment_pending",
+        "payment_received",
+        "pending_verification",
+        "verified",
+        "rejected",
+        "changes_requested",
+    }
+)
+
+VALID_TERRITORY_TYPES = frozenset(
+    {"municipality", "province", "region", "national"}
+)
+
+# Citizens see legacy admin figures and verified politician profiles only.
+CITIZEN_VISIBLE_FIGURE_SQL = (
+    " AND (publicFigure.isVerified = 1 OR publicFigure.politicianID IS NULL) "
+)
+
+
+def add_working_days(start: datetime, days: int) -> datetime:
+    current = start
+    added = 0
+    while added < days:
+        current += timedelta(days=1)
+        if current.weekday() < 5:
+            added += 1
+    return current
+
+
+def normalize_bit(value: Any) -> int:
+    if value is None:
+        return 0
+    if isinstance(value, bytes):
+        return 1 if value in (b"\x01", b"\x01\x00") else 0
+    if value is True:
+        return 1
+    if value is False:
+        return 0
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def serialize_politician_row(row: dict[str, Any]) -> dict[str, Any]:
+    submitted = row.get("submittedAt")
+    decision = row.get("decisionAt")
+    sla_due = row.get("slaDueAt")
+    status = str(row.get("accountStatus") or "payment_pending")
+    payment_status = str(row.get("paymentStatus") or "unpaid")
+
+    if status == "pending_verification" and payment_status == "paid":
+        public_status = "pending_verification"
+    elif status == "payment_pending":
+        public_status = "payment_pending"
+    elif status in VALID_ACCOUNT_STATUSES:
+        public_status = status
+    else:
+        public_status = "payment_pending"
+
+    sla_overdue = False
+    if sla_due and status in ("pending_verification", "payment_received"):
+        due_dt = sla_due if isinstance(sla_due, datetime) else datetime.fromisoformat(str(sla_due))
+        sla_overdue = datetime.utcnow() > due_dt
+
+    return {
+        "id": int(row["politicianID"]),
+        "fullName": row.get("fullName") or "",
+        "email": row.get("email") or "",
+        "role": row.get("role") or "",
+        "organization": row.get("organization") or "",
+        "territoryType": row.get("territoryType") or "",
+        "territoryLabel": row.get("territoryLabel") or "",
+        "officialSourceUrl": row.get("officialSourceUrl"),
+        "status": public_status,
+        "paymentStatus": payment_status,
+        "submittedAt": submitted.isoformat() if isinstance(submitted, datetime) else submitted,
+        "decisionAt": decision.isoformat() if isinstance(decision, datetime) else decision,
+        "internalNotes": row.get("internalNotes"),
+        "paymentReference": row.get("stripeCheckoutSessionID") or row.get("stripePaymentIntentID"),
+        "figureId": int(row["figureID"]) if row.get("figureID") else None,
+        "slaDueAt": sla_due.isoformat() if isinstance(sla_due, datetime) else sla_due,
+        "slaOverdue": sla_overdue,
+    }
+
+
+def politician_session_payload(row: dict[str, Any], token: str) -> dict[str, Any]:
+    base = serialize_politician_row(row)
+    return {
+        "token": token,
+        "email": base["email"],
+        "fullName": base["fullName"],
+        "status": base["status"],
+        "figureId": base["figureId"],
+    }
+
+
+def record_status_history(
+    cursor,
+    *,
+    politician_id: int,
+    status: str,
+    note: str | None = None,
+    admin_id: int | None = None,
+) -> None:
+    cursor.execute(
+        """
+        INSERT INTO politicianStatusHistory
+            (politicianID, status, note, changedByAdminID)
+        VALUES (%(pid)s, %(status)s, %(note)s, %(admin)s)
+        """,
+        {
+            "pid": politician_id,
+            "status": status,
+            "note": note,
+            "admin": admin_id,
+        },
+    )
+
+
+def fetch_status_history(cursor, politician_id: int) -> list[dict[str, Any]]:
+    cursor.execute(
+        """
+        SELECT status, note, changedAt
+        FROM politicianStatusHistory
+        WHERE politicianID = %(pid)s
+        ORDER BY changedAt ASC, historyID ASC
+        """,
+        {"pid": politician_id},
+    )
+    rows = cursor.fetchall() or []
+    history: list[dict[str, Any]] = []
+    for row in rows:
+        changed = row.get("changedAt")
+        history.append(
+            {
+                "at": changed.isoformat() if isinstance(changed, datetime) else changed,
+                "status": row.get("status"),
+                "note": row.get("note"),
+            }
+        )
+    return history
+
+
+def email_exists_anywhere(cursor, email: str) -> bool:
+    cursor.execute(
+        "SELECT 1 FROM politicianAccount WHERE LOWER(email) = LOWER(%(email)s) LIMIT 1",
+        {"email": email},
+    )
+    if cursor.fetchone():
+        return True
+    cursor.execute(
+        "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%(email)s) LIMIT 1",
+        {"email": email},
+    )
+    return cursor.fetchone() is not None
+
+
+def resolve_territory_city_id(cursor, territory_type: str, territory_label: str) -> int | None:
+    if territory_type != "municipality":
+        return None
+    label = (territory_label or "").strip()
+    if not label:
+        return None
+    cursor.execute(
+        """
+        SELECT cityID FROM city
+        WHERE LOWER(cityName) = LOWER(%(name)s)
+        ORDER BY cityID ASC LIMIT 1
+        """,
+        {"name": label},
+    )
+    row = cursor.fetchone()
+    return int(row["cityID"]) if row else None

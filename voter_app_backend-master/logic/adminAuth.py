@@ -58,7 +58,10 @@ class login(Resource):
             return {'error': 'incorrect password'}, 401
 
         token = jwt.encode(
-            {'adminToken': True}, jwt_secret(), algorithm='HS256')
+            {'adminToken': True, 'adminID': int(ret[0]['adminID'])},
+            jwt_secret(),
+            algorithm='HS256',
+        )
         token_str = token if isinstance(token, str) else token.decode('UTF-8')
         conn.close()
         return jsonify({

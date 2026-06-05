@@ -1,0 +1,380 @@
+import { appAlert } from "../../utils/appAlert";
+import { MaterialIcons } from "@expo/vector-icons";
+import { useFocusEffect } from "@react-navigation/native";
+import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
+import { PoliticianRequestCard } from "../../components/politician/PoliticianRequestCard";
+import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
+import { AuthSelectField } from "../../components/auth/AuthSelectField";
+import { PrimaryCta } from "../../components/ui/PrimaryCta";
+import {
+  APP_CANVAS,
+  APP_CARD_SHELL,
+  APP_CTA_SHADOW,
+  APP_INK_MUTED,
+  APP_PRIMARY,
+  APP_SURFACE_LAVENDER,
+} from "../../constants/appTheme";
+import {
+  fetchPoliticianStatus,
+  politicianLogin,
+  politicianSignup,
+} from "../../services/politicianService";
+import {
+  applicationToStored,
+  loadPoliticianRequests,
+  loadPoliticianToken,
+  savePoliticianToken,
+  upsertPoliticianRequest,
+} from "../../services/politicianRequestStorage";
+import { useAuthStore } from "../../store/authStore";
+import type {
+  PoliticianTerritoryType,
+  PoliticianVerificationStatus,
+  StoredPoliticianRequest,
+} from "../../types/politician";
+import {
+  politicianFormHasErrors,
+  validatePoliticianSignup,
+} from "../../utils/politicianValidation";
+
+const TERRITORY_TYPES: PoliticianTerritoryType[] = [
+  "municipality",
+  "province",
+  "region",
+  "national",
+];
+
+function statusMessageKey(
+  status: PoliticianVerificationStatus,
+): string | null {
+  switch (status) {
+    case "payment_pending":
+      return "politicianRequest.msgPaymentPending";
+    case "pending_verification":
+    case "payment_received":
+      return "politicianRequest.msgPendingVerification";
+    case "changes_requested":
+      return "politicianRequest.msgChangesRequested";
+    case "verified":
+      return "politicianRequest.msgApproved";
+    case "rejected":
+      return "politicianRequest.msgRejected";
+    default:
+      return null;
+  }
+}
+
+export function PoliticianRequestScreen() {
+  const { t } = useTranslation();
+  const citizenEmail = useAuthStore((s) => s.session?.email?.trim().toLowerCase());
+
+  const [requests, setRequests] = useState<StoredPoliticianRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState(citizenEmail ?? "");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState("");
+  const [organization, setOrganization] = useState("");
+  const [territoryType, setTerritoryType] =
+    useState<PoliticianTerritoryType>("municipality");
+  const [territoryLabel, setTerritoryLabel] = useState("");
+  const [officialSourceUrl, setOfficialSourceUrl] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const territoryOptions = useMemo(
+    () =>
+      TERRITORY_TYPES.map((value) => ({
+        value,
+        label: t(`politicianRequest.territory.${value}`),
+      })),
+    [t],
+  );
+
+  const markMine = useCallback(
+    (list: StoredPoliticianRequest[]) =>
+      list.map((r) => ({
+        ...r,
+        isMine: Boolean(citizenEmail && r.email.toLowerCase() === citizenEmail),
+      })),
+    [citizenEmail],
+  );
+
+  const refreshFromToken = useCallback(async () => {
+    const stored = await loadPoliticianToken();
+    if (!stored) return;
+    try {
+      const status = await fetchPoliticianStatus(stored.token);
+      await upsertPoliticianRequest(
+        applicationToStored({ ...status, email: stored.email }),
+      );
+    } catch {
+      /* token expired — ignore */
+    }
+  }, []);
+
+  const loadList = useCallback(async () => {
+    setError(null);
+    try {
+      await refreshFromToken();
+      const list = markMine(await loadPoliticianRequests());
+      setRequests(list);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("common.tryLater"));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [markMine, refreshFromToken, t]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      void loadList();
+    }, [loadList]),
+  );
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await loadList();
+  }
+
+  function resetForm() {
+    setFullName("");
+    setEmail(citizenEmail ?? "");
+    setPassword("");
+    setRole("");
+    setOrganization("");
+    setTerritoryType("municipality");
+    setTerritoryLabel("");
+    setOfficialSourceUrl("");
+    setFieldErrors({});
+  }
+
+  async function onSubmit() {
+    const payload = {
+      fullName,
+      email,
+      password,
+      role,
+      organization,
+      territoryType,
+      territoryLabel,
+      officialSourceUrl: officialSourceUrl.trim() || undefined,
+    };
+    const errors = validatePoliticianSignup(payload);
+    if (politicianFormHasErrors(errors)) {
+      const mapped: Record<string, string> = {};
+      for (const [key, code] of Object.entries(errors)) {
+        if (code) {
+          mapped[key] = t(`politicianRequest.errors.${key}.${code}`);
+        }
+      }
+      setFieldErrors(mapped);
+      return;
+    }
+
+    setSubmitting(true);
+    setFieldErrors({});
+    try {
+      const result = await politicianSignup(payload);
+      const login = await politicianLogin(email.trim(), password);
+      await savePoliticianToken(login.token, login.email);
+      let stored: StoredPoliticianRequest = {
+        id: result.applicationId,
+        fullName: payload.fullName.trim(),
+        email: payload.email.trim().toLowerCase(),
+        role: payload.role.trim(),
+        organization: payload.organization.trim(),
+        territoryType: payload.territoryType,
+        territoryLabel: payload.territoryLabel.trim(),
+        officialSourceUrl: payload.officialSourceUrl ?? null,
+        status: login.status,
+        submittedAt: new Date().toISOString(),
+      };
+      try {
+        const status = await fetchPoliticianStatus(login.token);
+        stored = applicationToStored(status);
+      } catch {
+        /* keep login status */
+      }
+      const list = markMine(await upsertPoliticianRequest(stored));
+      setRequests(list);
+      setShowForm(false);
+      resetForm();
+      appAlert(
+        t("politicianRequest.successTitle"),
+        t("politicianRequest.successBody"),
+      );
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : t("common.tryLater");
+      appAlert(t("common.errorTitle"), msg);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <ScrollView
+      className="flex-1"
+      style={{ backgroundColor: APP_CANVAS }}
+      contentContainerStyle={{ paddingBottom: 40 }}
+      showsVerticalScrollIndicator={false}
+    >
+      <View className="mx-5 mt-4">
+        <Text className="text-[15px] leading-[22px]" style={{ color: APP_INK_MUTED }}>
+          {t("politicianRequest.intro")}
+        </Text>
+
+        <View className="mt-4 flex-row flex-wrap gap-2">
+          <Pressable
+            onPress={() => setShowForm((v) => !v)}
+            className="flex-row items-center rounded-full px-4 py-2 active:opacity-90"
+            style={[{ backgroundColor: APP_PRIMARY }, APP_CTA_SHADOW]}
+          >
+            <MaterialIcons name="person-add" size={18} color="#fff" />
+            <Text className="ml-2 font-button text-sm text-white">
+              {showForm
+                ? t("politicianRequest.hideForm")
+                : t("politicianRequest.submitCta")}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => void onRefresh()}
+            disabled={refreshing}
+            className="flex-row items-center rounded-full px-4 py-2 active:opacity-80"
+            style={{ backgroundColor: APP_SURFACE_LAVENDER }}
+          >
+            {refreshing ? (
+              <ActivityIndicator size="small" color={APP_PRIMARY} />
+            ) : (
+              <MaterialIcons name="refresh" size={18} color={APP_PRIMARY} />
+            )}
+            <Text className="ml-2 font-button text-sm" style={{ color: APP_PRIMARY }}>
+              {t("common.retry")}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {showForm ? (
+        <View className="mx-5 mt-4 p-4" style={APP_CARD_SHELL}>
+          <Text className="mb-3 font-heading text-lg" style={{ color: APP_PRIMARY }}>
+            {t("politicianRequest.formTitle")}
+          </Text>
+
+          {(
+            [
+              ["fullName", fullName, setFullName, "default"],
+              ["email", email, setEmail, "email-address"],
+              ["password", password, setPassword, "password"],
+              ["role", role, setRole, "default"],
+              ["organization", organization, setOrganization, "default"],
+              ["territoryLabel", territoryLabel, setTerritoryLabel, "default"],
+              ["officialSourceUrl", officialSourceUrl, setOfficialSourceUrl, "url"],
+            ] as const
+          ).map(([key, value, setter, keyboard]) => (
+            <View key={key} className="mb-3">
+              <Text className="mb-1.5 text-sm font-medium text-neutral-500">
+                {t(`politicianRequest.fields.${key}`)}
+              </Text>
+              <AuthFieldShell hasError={Boolean(fieldErrors[key])}>
+                <TextInput
+                  value={value}
+                  onChangeText={setter}
+                  secureTextEntry={key === "password"}
+                  keyboardType={
+                    keyboard === "email-address"
+                      ? "email-address"
+                      : keyboard === "url"
+                        ? "url"
+                        : "default"
+                  }
+                  autoCapitalize={key === "email" ? "none" : "words"}
+                  className="px-4 py-3.5 text-base text-neutral-900"
+                  placeholderTextColor="#9ca3af"
+                />
+              </AuthFieldShell>
+              {fieldErrors[key] ? (
+                <Text className="mt-1 text-sm text-red-600">{fieldErrors[key]}</Text>
+              ) : null}
+            </View>
+          ))}
+
+          <View className="mb-3">
+            <Text className="mb-1.5 text-sm font-medium text-neutral-500">
+              {t("politicianRequest.fields.territoryType")}
+            </Text>
+            <AuthSelectField
+              options={territoryOptions}
+              value={territoryType}
+              onChange={(v) => setTerritoryType(v as PoliticianTerritoryType)}
+              modalTitle={t("politicianRequest.fields.territoryType")}
+            />
+          </View>
+
+          <PrimaryCta
+            label={t("politicianRequest.submitCta")}
+            onPress={() => void onSubmit()}
+            loading={submitting}
+            disabled={submitting}
+          />
+        </View>
+      ) : null}
+
+      <View className="mx-5 mt-5">
+        <Text className="mb-3 font-heading text-lg" style={{ color: APP_PRIMARY }}>
+          {t("politicianRequest.listTitle")}
+        </Text>
+
+        {loading ? (
+          <ActivityIndicator color={APP_PRIMARY} style={{ marginTop: 24 }} />
+        ) : error ? (
+          <View className="p-4" style={APP_CARD_SHELL}>
+            <Text className="text-center text-red-700">{error}</Text>
+          </View>
+        ) : requests.length === 0 ? (
+          <View className="items-center p-6" style={APP_CARD_SHELL}>
+            <MaterialIcons name="inbox" size={40} color={APP_PRIMARY} />
+            <Text
+              className="mt-3 text-center text-base"
+              style={{ color: APP_INK_MUTED }}
+            >
+              {t("politicianRequest.empty")}
+            </Text>
+          </View>
+        ) : (
+          requests.map((req) => {
+            const msgKey = statusMessageKey(req.status);
+            return (
+              <PoliticianRequestCard
+                key={`${req.id}-${req.email}`}
+                request={req}
+                statusLabel={t(`politicianRequest.status.${req.status}`)}
+                territoryLabel={t(`politicianRequest.territory.${req.territoryType}`)}
+                submittedLabel={t("politicianRequest.submitted")}
+                yoursLabel={t("politicianRequest.yours")}
+                message={msgKey ? t(msgKey) : undefined}
+                paymentNote={t("politicianRequest.paymentNote")}
+              />
+            );
+          })
+        )}
+      </View>
+    </ScrollView>
+  );
+}

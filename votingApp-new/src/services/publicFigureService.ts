@@ -5,12 +5,27 @@ import { publicFigurePictureUri } from "../utils/imageUri";
 
 import { postUserForm } from "./userFormPost";
 
+function rawPictureFromRow(row: PublicFigureListRow): string | null | undefined {
+  const candidates = [
+    row.picture,
+    row.Picture,
+    row.profileImage,
+    row.imageUrl,
+    row.publicUrl,
+  ];
+  for (const value of candidates) {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed && trimmed !== "null" && trimmed !== "undefined") {
+        return trimmed;
+      }
+    }
+  }
+  return null;
+}
+
 function normalizeFigureRow(row: PublicFigureListRow): PublicFigureListRow {
-  const pic =
-    publicFigurePictureUri(
-      (row.picture as string | null | undefined) ??
-        (row.Picture as string | null | undefined),
-    ) ?? null;
+  const pic = publicFigurePictureUri(rawPictureFromRow(row)) ?? null;
   return { ...row, picture: pic };
 }
 
@@ -18,6 +33,11 @@ export type PublicFigureListRow = {
   figureID: number;
   PFname: string;
   picture?: string | null;
+  /** Alternate API casing / legacy field names before normalization. */
+  Picture?: string | null;
+  profileImage?: string | null;
+  imageUrl?: string | null;
+  publicUrl?: string | null;
   /** Raw vote from join; UI uses `isLiked` / `isDisliked`. */
   answer?: boolean | number | null;
   designation?: string | null;
@@ -29,6 +49,7 @@ export type PublicFigureListRow = {
   currentVote?: 0 | 1 | null;
   isLiked?: boolean;
   isDisliked?: boolean;
+  isVerified?: boolean | number | null;
   [key: string]: unknown;
 };
 

@@ -1,0 +1,104 @@
+/**
+ * Politician + admin verification API — Milestone 4 (real backend).
+ */
+import type {
+  PoliticianApplication,
+  PoliticianSession,
+  PoliticianSignupPayload,
+  PoliticianVerificationStatus,
+} from "@/types/politician";
+import type { PoliticianApplicationDetail } from "@/types/admin";
+import { apiFormPost, apiGet, apiJson } from "./client";
+
+export async function politicianSignup(
+  payload: PoliticianSignupPayload,
+): Promise<{ message: string; applicationId: number }> {
+  return apiJson("/politician/signup", { json: payload });
+}
+
+export async function politicianLogin(
+  email: string,
+  password: string,
+): Promise<PoliticianSession> {
+  return apiFormPost<PoliticianSession>("/politician/login", {
+    body: { email, pass: password },
+  });
+}
+
+export async function fetchPoliticianProfile(
+  token: string,
+): Promise<PoliticianSession> {
+  return apiGet<PoliticianSession>("/politician/me", { token });
+}
+
+export async function fetchPoliticianStatus(
+  token: string,
+): Promise<PoliticianApplicationDetail> {
+  return apiGet<PoliticianApplicationDetail>("/politician/status", { token });
+}
+
+/** TODO(Stripe): real Checkout Session — backend returns 501 until wired. */
+export async function createPoliticianPaymentSession(
+  token: string,
+): Promise<{ checkoutUrl: string | null; error?: string; todo?: string }> {
+  try {
+    return await apiJson("/politician/payment/checkout", { token });
+  } catch (e) {
+    return {
+      checkoutUrl: null,
+      error: e instanceof Error ? e.message : "Payment unavailable",
+    };
+  }
+}
+
+export async function fetchPoliticianApplications(
+  adminToken: string,
+  filters?: { status?: PoliticianVerificationStatus | "all"; search?: string },
+): Promise<PoliticianApplication[]> {
+  const params = new URLSearchParams();
+  if (filters?.status && filters.status !== "all") {
+    params.set("status", filters.status);
+  }
+  if (filters?.search?.trim()) {
+    params.set("search", filters.search.trim());
+  }
+  const qs = params.toString();
+  return apiGet<PoliticianApplication[]>(
+    `/admin/politician-applications${qs ? `?${qs}` : ""}`,
+    { token: adminToken },
+  );
+}
+
+export async function fetchPoliticianApplicationDetail(
+  adminToken: string,
+  id: number,
+): Promise<PoliticianApplicationDetail> {
+  return apiGet<PoliticianApplicationDetail>(
+    `/admin/politician-applications/${id}`,
+    { token: adminToken },
+  );
+}
+
+export async function submitApplicationDecision(
+  adminToken: string,
+  applicationId: number,
+  action: "approve" | "reject" | "request_changes",
+  internalNotes?: string,
+): Promise<PoliticianApplicationDetail> {
+  const path = `/admin/politician-applications/${applicationId}/${action === "request_changes" ? "request-changes" : action}`;
+  return apiJson<PoliticianApplicationDetail>(path, {
+    token: adminToken,
+    json: { internalNotes: internalNotes ?? "" },
+  });
+}
+
+/** Dev/testing only until Stripe webhook marks payment. */
+export async function markApplicationPaid(
+  adminToken: string,
+  applicationId: number,
+): Promise<PoliticianApplicationDetail> {
+  return apiJson<PoliticianApplicationDetail>(
+    `/admin/politician-applications/${applicationId}/mark-paid`,
+    { token: adminToken },
+  );
+}

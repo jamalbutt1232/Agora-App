@@ -14,6 +14,7 @@ import {
 } from "react-native";
 
 import { PublicFigureCard } from "../../components/cards/PublicFigureCard";
+import { AvatarImage } from "../../components/common/AvatarImage";
 import {
   APP_CANVAS,
   APP_CARD_SHELL,
@@ -29,6 +30,8 @@ import { useHomeDbStats } from "../../hooks/useHomeDbStats";
 import { usePublicFiguresQuery } from "../../hooks/usePublicFigures";
 import { HomeDrawer } from "../../navigation/HomeDrawer";
 import type { HomeStackParamList } from "../../navigation/types";
+import { useAuthStore } from "../../store/authStore";
+import { citizenProfilePictureUri } from "../../utils/imageUri";
 import { figureListKey } from "../../utils/listKeys";
 
 const PRIMARY = colors.primary;
@@ -128,6 +131,8 @@ export function HomeScreen() {
   const { data: stats, isPending, isError, error, refetch, isFetching } =
     useHomeDbStats();
   const figuresQ = usePublicFiguresQuery();
+  const session = useAuthStore((s) => s.session);
+  const profilePhotoUri = citizenProfilePictureUri(session?.picture);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -150,15 +155,20 @@ export function HomeScreen() {
         <Pressable
           onPress={() => navigation.navigate("Profile")}
           hitSlop={12}
-          style={HEADER_BTN}
+          style={[HEADER_BTN, { overflow: "hidden", padding: 0 }]}
           accessibilityRole="button"
           accessibilityLabel={t("common.profileA11y")}
         >
-          <MaterialIcons name="person" size={24} color={APP_PRIMARY} />
+          <AvatarImage
+            uri={profilePhotoUri}
+            size={40}
+            initials={session?.uName?.trim().slice(0, 2).toUpperCase() || "?"}
+            iconSize={22}
+          />
         </Pressable>
       ),
     });
-  }, [navigation, t, i18n.language]);
+  }, [navigation, t, i18n.language, profilePhotoUri, session?.uName]);
 
   const statsLoading = isPending;
 
@@ -320,6 +330,7 @@ export function HomeScreen() {
                         name={f.PFname}
                         designation={f.designation}
                         picture={f.picture}
+                        isVerified={f.isVerified}
                         isLiked={f.isLiked}
                         isDisliked={f.isDisliked}
                         onPress={() =>

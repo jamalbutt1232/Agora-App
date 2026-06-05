@@ -21,6 +21,7 @@ import {
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
 import { SkeletonLine } from "../../components/skeleton";
+import { citizenProfilePictureUri } from "../../utils/imageUri";
 import { useCityDetailQuery } from "../../hooks/useGeoFromApi";
 import type { HomeStackParamList } from "../../navigation/types";
 import { useAuthStore } from "../../store/authStore";
@@ -162,7 +163,7 @@ export function ProfileScreen() {
       <View className="mx-5 mt-4" style={APP_CARD_SHELL}>
         <View className="items-center px-4 pb-2 pt-6">
           <AvatarImage
-            uri={session.picture}
+            uri={citizenProfilePictureUri(session.picture)}
             size={logoSize}
             initials={session.uName.trim().slice(0, 2).toUpperCase() || "?"}
             style={{

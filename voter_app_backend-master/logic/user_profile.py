@@ -9,11 +9,19 @@ from PIL import Image
 from logic.db import DB
 from logic.jwt_auth import decode_citizen_user_id, token_required
 from logic.request_payload import merged_payload
-from logic.r2_uploads import is_allowed_public_picture_url
+from logic.r2_uploads import (
+    canonical_profile_picture_url,
+    is_allowed_public_picture_url,
+    request_public_api_base_url,
+)
 from logic.s3_storage import public_object_url, s3_bucket_name, upload_file_to_s3
 
 
-def _picture_url_from_payload(pic_raw: str) -> tuple[str | None, dict | None]:
+def _picture_url_from_payload(
+    pic_raw: str,
+    *,
+    api_base_override: str | None = None,
+) -> tuple[str | None, dict | None]:
     """
     Returns (picture_url, error_response).
     Accepts HTTPS publicUrl from R2 presigned flow or legacy base64 payload.
@@ -22,12 +30,15 @@ def _picture_url_from_payload(pic_raw: str) -> tuple[str | None, dict | None]:
         return None, None
 
     if pic_raw.startswith("http://") or pic_raw.startswith("https://"):
-        if not is_allowed_public_picture_url(pic_raw):
+        if not is_allowed_public_picture_url(pic_raw, api_base_override):
             return None, (
                 {"error": "invalid picture URL", "exception": "URL must use configured R2 public base"},
                 400,
             )
-        return pic_raw, None
+        return (
+            canonical_profile_picture_url(pic_raw, api_base_override),
+            None,
+        )
 
     return None, None
 
@@ -49,7 +60,13 @@ class changeDetails(Resource):
             return {"error": "empty post variables"}, 400
 
         pic_raw = (merged_payload().get("picture") or "").strip()
+        remove_pic = str(merged_payload().get("removePicture") or "").lower() in (
+            "1",
+            "true",
+            "yes",
+        )
         picture_url = None
+        saved_picture = None
 
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
@@ -58,6 +75,8 @@ class changeDetails(Resource):
             update users set Uname=%(uname)s, gender=%(gender)s, age=%(age)s, cityID=%(cID)s
             where email = %(email)s
         """
+
+        api_base = request_public_api_base_url()
 
         try:
             cursor.execute(
@@ -70,8 +89,17 @@ class changeDetails(Resource):
                     "email": email,
                 },
             )
-            if pic_raw:
-                direct_url, url_err = _picture_url_from_payload(pic_raw)
+            if remove_pic:
+                cursor.execute(
+                    "update users set picture = NULL where email = %(email)s",
+                    {"email": email},
+                )
+                saved_picture = None
+            elif pic_raw:
+                direct_url, url_err = _picture_url_from_payload(
+                    pic_raw,
+                    api_base_override=api_base,
+                )
                 if url_err:
                     conn.close()
                     return url_err
@@ -109,13 +137,25 @@ class changeDetails(Resource):
                         conn.close()
                         return {"error": "picture upload failed", "exception": str(exc)}, 400
             conn.commit()
+            if not remove_pic:
+                saved_picture = picture_url
+            if pic_raw and not saved_picture and not remove_pic:
+                cursor.execute(
+                    "SELECT picture FROM users WHERE email = %(email)s",
+                    {"email": email},
+                )
+                row = cursor.fetchone()
+                if row and row.get("picture"):
+                    saved_picture = str(row["picture"]).strip() or None
         except Exception as e:
             conn.close()
             return {"error": "SQL query fail", "exception": str(e)}, 500
 
         conn.close()
-        if picture_url:
-            return jsonify({"picture": picture_url})
+        if remove_pic:
+            return jsonify({"picture": None})
+        if saved_picture:
+            return jsonify({"picture": saved_picture})
         return "", 200
 
 

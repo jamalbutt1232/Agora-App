@@ -1,5 +1,13 @@
+import { appConfig } from "../constants/appConfig";
+
 const DEFAULT_S3_PUBLIC_BASE =
   "https://voterapp-pictures.s3.us-east-2.amazonaws.com";
+
+const PROFILE_OBJECT_KEY_RE =
+  /(profiles\/[a-f0-9-]+\.(?:jpg|jpeg|png|webp))/i;
+
+const PUBLIC_FIGURE_OBJECT_KEY_RE =
+  /(PF-\d+\.(?:jpg|jpeg|png|webp))/i;
 
 function configuredPublicBases(): string[] {
   const bases: string[] = [];
@@ -12,28 +20,130 @@ function configuredPublicBases(): string[] {
   return bases;
 }
 
+function isBlankPictureValue(value: string | null | undefined): boolean {
+  const s = (value ?? "").trim();
+  return !s || s === "null" || s === "undefined";
+}
+
 /** True when `uri` is suitable for React Native `Image` `source={{ uri }}`. */
 export function isRemoteImageUri(uri: string | null | undefined): boolean {
   const s = (uri ?? "").trim();
-  if (!s || s === "null" || s === "undefined") return false;
+  if (isBlankPictureValue(s)) return false;
   if (s.startsWith("data:image/")) return true;
   return /^https?:\/\//i.test(s);
 }
 
-/** Resolve `publicFigure.picture` from API (full URL, S3 key, or empty). */
+/** True for remote, data-URI, or local picker URIs (`file://`, `content://`). */
+export function isDisplayableImageUri(uri: string | null | undefined): boolean {
+  const s = (uri ?? "").trim();
+  if (isBlankPictureValue(s)) return false;
+  if (s.startsWith("data:image/")) return true;
+  if (/^https?:\/\//i.test(s)) return true;
+  return s.startsWith("file://") || s.startsWith("content://");
+}
+
+/** Extract `PF-<id>.<ext>` from API proxy, R2, S3, or bare key values. */
+export function publicFigureObjectKeyFromPictureUrl(
+  picture: string | null | undefined,
+): string | null {
+  const s = (picture ?? "").trim();
+  if (isBlankPictureValue(s)) return null;
+  if (/^PF-\d+\.\w+$/i.test(s)) return s;
+  const match = s.match(PUBLIC_FIGURE_OBJECT_KEY_RE);
+  return match ? match[1]! : null;
+}
+
+/**
+ * Resolve `publicFigure.picture` for display (API proxy, full URL, S3/R2 key, or empty).
+ * Prefer `/media/object/PF-…` when the API base is configured so private buckets still load.
+ */
 export function publicFigurePictureUri(
   picture: string | null | undefined,
 ): string | null {
   const s = (picture ?? "").trim();
-  if (!s || s === "null" || s === "undefined") return null;
-  if (/^https?:\/\//i.test(s) || s.startsWith("data:image/")) return s;
+  if (isBlankPictureValue(s)) return null;
+  if (s.startsWith("data:image/")) return s;
+
+  const apiBase = appConfig.apiBaseUrl.replace(/\/$/, "");
+  const objectKey = publicFigureObjectKeyFromPictureUrl(s);
+
+  if (objectKey && apiBase) {
+    return `${apiBase}/media/object/${objectKey}`;
+  }
+
+  if (apiBase && s.startsWith(`${apiBase}/media/object/`)) {
+    return s;
+  }
+
+  for (const base of configuredPublicBases()) {
+    if (s.startsWith(`${base}/`)) {
+      const key = s.slice(base.length + 1);
+      if (publicFigureObjectKeyFromPictureUrl(key) && apiBase) {
+        return `${apiBase}/media/object/${key}`;
+      }
+      return s;
+    }
+  }
+
+  if (/^https?:\/\//i.test(s)) return s;
+
   for (const base of configuredPublicBases()) {
     if (/^PF-\d+\.\w+$/i.test(s)) return `${base}/${s}`;
   }
+
   return null;
 }
 
-/** Strip `data:image/...;base64,` prefix for API payloads. */
+/** Initials for avatar fallback — first+last initial, or first letter for single names. */
+export function initialsFromDisplayName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return (parts[0]![0] ?? "?").toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
+}
+
+/** Extract `profiles/<uuid>.<ext>` from any stored picture URL. */
+export function profileObjectKeyFromPictureUrl(
+  picture: string | null | undefined,
+): string | null {
+  const s = (picture ?? "").trim();
+  if (!s) return null;
+  const match = s.match(PROFILE_OBJECT_KEY_RE);
+  return match ? match[1] : null;
+}
+
+/** Resolve citizen profile `picture` for display (API proxy or legacy R2/S3 URL). */
+export function citizenProfilePictureUri(
+  picture: string | null | undefined,
+): string | null {
+  const s = (picture ?? "").trim();
+  if (isBlankPictureValue(s)) return null;
+  if (s.startsWith("data:image/")) return s;
+
+  const apiBase = appConfig.apiBaseUrl.replace(/\/$/, "");
+  const objectKey = profileObjectKeyFromPictureUrl(s);
+  if (objectKey && apiBase) {
+    return `${apiBase}/media/object/${objectKey}`;
+  }
+
+  if (apiBase && s.startsWith(`${apiBase}/media/object/`)) {
+    return s;
+  }
+
+  for (const base of configuredPublicBases()) {
+    if (s.startsWith(`${base}/`)) {
+      const key = s.slice(base.length + 1);
+      if (key && apiBase) {
+        return `${apiBase}/media/object/${key}`;
+      }
+      return s;
+    }
+  }
+
+  if (/^https?:\/\//i.test(s)) return s;
+  return null;
+}
+
 export function normalizeBase64Payload(raw: string | null | undefined): string | null {
   const s = (raw ?? "").trim();
   if (!s) return null;

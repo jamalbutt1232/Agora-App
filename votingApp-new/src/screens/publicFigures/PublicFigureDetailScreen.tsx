@@ -14,6 +14,10 @@ import {
 } from "react-native";
 
 import { AvatarImage } from "../../components/common/AvatarImage";
+import {
+  publicFigureIsVerified,
+  VerifiedCheckBadge,
+} from "../../components/politician/PoliticianBadges";
 import { SkeletonVoteCard } from "../../components/skeleton";
 import { ApprovalIndexCard } from "../../components/charts/ApprovalIndexCard";
 import { TrendLineChart } from "../../components/charts/TrendLineChart";
@@ -35,19 +39,13 @@ import {
   fetchPublicFigureVotes,
   voteOnPublicFigure} from "../../services/publicFigureService";
 import { trendRowsToMerged, voteTallies } from "../../utils/publicFigureCharts";
+import { initialsFromDisplayName } from "../../utils/imageUri";
 import {
   publicFigureCurrentVote,
   publicFigureGoldenVote,
 } from "../../utils/publicFigureVoteState";
 
 type R = RouteProp<HomeStackParamList, "PublicFigureDetail">;
-
-function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
-}
 
 function RankRow({
   icon,
@@ -131,6 +129,8 @@ export function PublicFigureDetailScreen() {
 
   const pictureUri =
     voteRow?.picture ?? detailQ.data?.[0]?.picture ?? listRow?.picture ?? null;
+
+  const isVerified = publicFigureIsVerified(voteRow ?? listRow ?? {});
 
   const votesQ = useQuery({
     queryKey: ["pfVotes", figureId],
@@ -255,7 +255,7 @@ export function PublicFigureDetailScreen() {
           <AvatarImage
             uri={pictureUri}
             size={72}
-            initials={initialsFromName(displayName)}
+            initials={initialsFromDisplayName(displayName)}
             style={{
               backgroundColor: "#fff",
               borderWidth: 2,
@@ -264,9 +264,12 @@ export function PublicFigureDetailScreen() {
           />
         </View>
         <View className="items-center px-4 pb-4 pt-3">
-          <Text className="text-center text-2xl font-heading text-neutral-900">
-            {displayName}
-          </Text>
+          <View className="flex-row flex-wrap items-center justify-center gap-2">
+            <Text className="text-center text-2xl font-heading text-neutral-900">
+              {displayName}
+            </Text>
+            {isVerified ? <VerifiedCheckBadge /> : null}
+          </View>
           {designation ? (
             <Text
               className="mt-1 text-center text-base leading-5"

@@ -9,9 +9,11 @@ import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 from logic.app_config import (
+    public_api_base_url,
     r2_access_key_id,
     r2_bucket_name,
     r2_endpoint,
+    r2_profile_urls_via_api,
     r2_public_url,
     r2_secret_access_key,
     r2_token,
@@ -29,6 +31,10 @@ ALLOWED_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp"})
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB
 PRESIGNED_TTL_SECONDS = 3600
 _FOLDER_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+_PROFILE_OBJECT_KEY_RE = re.compile(
+    r"(profiles/[a-f0-9-]+\.(?:jpg|jpeg|png|webp))",
+    re.IGNORECASE,
+)
 
 
 class R2UploadError(Exception):
@@ -115,25 +121,114 @@ def build_object_key(folder: str, extension: str) -> str:
     return f"{folder}/{uuid.uuid4()}.{ext}"
 
 
-def public_url_for_key(object_key: str) -> str:
-    base = r2_public_url().rstrip("/")
+def request_public_api_base_url() -> str:
+    """Configured PUBLIC_API_BASE_URL, or derive from the current Flask request."""
+    configured = public_api_base_url()
+    if configured:
+        return configured
+    try:
+        from flask import has_request_context, request
+
+        if not has_request_context():
+            return ""
+        proto = (
+            request.headers.get("X-Forwarded-Proto", request.scheme) or "http"
+        ).split(",")[0].strip()
+        host = (
+            request.headers.get("X-Forwarded-Host")
+            or request.headers.get("Host")
+            or request.host
+        ).split(",")[0].strip()
+        if host:
+            return f"{proto}://{host}".rstrip("/")
+    except Exception:
+        pass
+    return ""
+
+
+def resolve_public_api_base_url(api_base_override: str | None = None) -> str:
+    override = (api_base_override or "").strip().rstrip("/")
+    if override:
+        return override
+    return public_api_base_url()
+
+
+def extract_profile_object_key(url: str) -> str | None:
+    """Pull `profiles/<uuid>.<ext>` from API proxy, R2, or legacy picture URLs."""
+    trimmed = (url or "").strip()
+    if not trimmed:
+        return None
+    match = _PROFILE_OBJECT_KEY_RE.search(trimmed)
+    if not match:
+        return None
+    key = match.group(1)
+    if key.lower().endswith(".jpeg"):
+        return f"{key[:-5]}.jpg"
+    return key
+
+
+def public_url_for_key(
+    object_key: str,
+    api_base_override: str | None = None,
+) -> str:
     key = (object_key or "").lstrip("/")
+    api_base = resolve_public_api_base_url(api_base_override)
+    if r2_profile_urls_via_api() and api_base:
+        return f"{api_base.rstrip('/')}/media/object/{key}"
+    base = r2_public_url().rstrip("/")
     return f"{base}/{key}"
 
 
-def is_allowed_public_picture_url(url: str) -> bool:
-    """Accept URLs under configured R2 public base or legacy S3 public base."""
+def canonical_profile_picture_url(
+    url: str,
+    api_base_override: str | None = None,
+) -> str:
+    """Store/display profile photos via the API proxy when the bucket is private."""
+    trimmed = (url or "").strip()
+    if not trimmed:
+        return trimmed
+    api_base = resolve_public_api_base_url(
+        api_base_override or request_public_api_base_url(),
+    )
+    if r2_profile_urls_via_api() and api_base:
+        key = extract_profile_object_key(trimmed)
+        if key:
+            return f"{api_base.rstrip('/')}/media/object/{key}"
+    return trimmed
+
+
+def is_allowed_public_picture_url(
+    url: str,
+    api_base_override: str | None = None,
+) -> bool:
+    """Accept URLs under API media proxy, R2 public base, or legacy S3."""
     trimmed = (url or "").strip()
     if not trimmed.startswith(("http://", "https://")):
         return False
     bases: list[str] = []
+    api_base = resolve_public_api_base_url(
+        api_base_override or request_public_api_base_url(),
+    )
+    if api_base:
+        bases.append(f"{api_base.rstrip('/')}/media/object/")
     r2_base = r2_public_url().strip()
     if r2_base:
         bases.append(r2_base.rstrip("/"))
+    endpoint = r2_endpoint().strip()
+    if endpoint and endpoint not in bases:
+        bases.append(endpoint.rstrip("/"))
     s3_base = s3_public_base_url().strip()
     if s3_base:
         bases.append(s3_base.rstrip("/"))
-    return any(trimmed.startswith(f"{base}/") for base in bases)
+    if any(
+        trimmed.startswith(f"{base}/") or trimmed == base
+        for base in bases
+        if base
+    ):
+        return True
+    if r2_profile_urls_via_api() and extract_profile_object_key(trimmed):
+        return bool(api_base)
+    return False
 
 
 def create_presigned_image_upload(
@@ -142,6 +237,7 @@ def create_presigned_image_upload(
     file_type: str,
     folder: str,
     file_size: int | None = None,
+    api_base_override: str | None = None,
 ) -> dict[str, str]:
     """
     Validate image metadata and return presigned PUT URL + object metadata.
@@ -171,8 +267,8 @@ def create_presigned_image_upload(
         "Key": object_key,
         "ContentType": content_type,
     }
-    if file_size is not None:
-        params["ContentLength"] = int(file_size)
+    # Do not bind ContentLength into the presigned URL — mobile pickers often
+    # report a size that differs from the edited/compressed bytes, causing R2 400.
 
     try:
         upload_url = client.generate_presigned_url(
@@ -187,5 +283,5 @@ def create_presigned_image_upload(
     return {
         "uploadUrl": upload_url,
         "key": object_key,
-        "publicUrl": public_url_for_key(object_key),
+        "publicUrl": public_url_for_key(object_key, api_base_override),
     }

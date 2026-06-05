@@ -18,6 +18,8 @@ export async function citizenChangeDetails(input: {
   age: string;
   /** Optional public URL from R2 presigned upload, or legacy base64 (deprecated). */
   picture?: string | null;
+  /** When true, clears the stored profile photo. */
+  removePicture?: boolean;
 }): Promise<ChangeDetailsResult> {
   const body = new URLSearchParams();
   body.set("uName", input.uName.trim());
@@ -25,7 +27,9 @@ export async function citizenChangeDetails(input: {
   body.set("gender", input.gender);
   body.set("cID", input.cID.trim());
   body.set("age", input.age.trim());
-  if (input.picture?.trim()) {
+  if (input.removePicture) {
+    body.set("removePicture", "1");
+  } else if (input.picture?.trim()) {
     body.set("picture", input.picture.trim());
   }
 
@@ -49,9 +53,14 @@ export async function citizenChangeDetails(input: {
       typeof data.error === "string" ? data.error : JSON.stringify(data.error),
     );
   }
-  const pic =
-    isRecord(data) && typeof data.picture === "string"
-      ? data.picture.trim() || null
-      : null;
+  let pic: string | null = null;
+  if (isRecord(data) && "picture" in data) {
+    const raw = data.picture;
+    if (raw == null || raw === "") {
+      pic = null;
+    } else if (typeof raw === "string") {
+      pic = raw.trim() || null;
+    }
+  }
   return { picture: pic };
 }

@@ -16,6 +16,33 @@ def bearer_token_from_request() -> str:
     return ""
 
 
+def decode_admin_id(auth_token: str | None = None) -> int | None:
+    if auth_token is None:
+        token = bearer_token_from_request().strip()
+    else:
+        token = auth_token.strip()
+    if not token:
+        raise ValueError("missing token")
+    data = jwt.decode(token, jwt_secret(), algorithms=["HS256"])
+    if not data.get("adminToken"):
+        raise ValueError("not an admin token")
+    admin_id = data.get("adminID")
+    return int(admin_id) if admin_id is not None else None
+
+
+def decode_politician_id(auth_token: str | None = None) -> int:
+    if auth_token is None:
+        token = bearer_token_from_request().strip()
+    else:
+        token = auth_token.strip()
+    if not token:
+        raise ValueError("missing token")
+    data = jwt.decode(token, jwt_secret(), algorithms=["HS256"])
+    if not data.get("politicianToken"):
+        raise ValueError("not a politician token")
+    return int(data["politicianID"])
+
+
 def decode_citizen_user_id(auth_token: str | None = None) -> int:
     if auth_token is None:
         token = bearer_token_from_request().strip()
@@ -24,7 +51,7 @@ def decode_citizen_user_id(auth_token: str | None = None) -> int:
     if not token:
         raise ValueError("missing token")
     data = jwt.decode(token, jwt_secret(), algorithms=["HS256"])
-    if data.get("adminToken"):
+    if data.get("adminToken") or data.get("politicianToken"):
         raise ValueError("not a citizen token")
     return int(data["userID"])
 
@@ -85,6 +112,25 @@ def admin_token_required(f):
         try:
             data = jwt.decode(auth_token, jwt_secret(), algorithms=["HS256"])
             if not data.get("adminToken"):
+                return {"message": "Token is invalid"}, 403
+        except Exception:
+            return {"message": "Token is invalid"}, 403
+        return f(*args, **kwargs)
+
+    return decorated
+
+
+def politician_token_required(f):
+    """Politician JWT must include politicianToken=True."""
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        auth_token = bearer_token_from_request()
+        if not auth_token:
+            return {"message": "Token is missing"}, 403
+        try:
+            data = jwt.decode(auth_token, jwt_secret(), algorithms=["HS256"])
+            if not data.get("politicianToken"):
                 return {"message": "Token is invalid"}, 403
         except Exception:
             return {"message": "Token is invalid"}, 403

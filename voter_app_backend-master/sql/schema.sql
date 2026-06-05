@@ -64,10 +64,13 @@ create table publicFigure(
     picture nvarchar(500),
     designation nvarchar(100),
     cityID int,
+    isVerified bit(1) not null default 0,
+    organization nvarchar(200),
+    territoryType varchar(32),
+    territoryLabel nvarchar(200),
+    politicianID int,
     foreign key (cityID) references city(cityID) on update cascade on delete cascade
 );
-
-
 create table publicFigureVotes(
     userID int,
     figureID int,
@@ -194,6 +197,51 @@ create table premiumSubscription(
     
     foreign key (userID) references users(userID) on update cascade on delete cascade,
     primary key (userID, subscriptionID)
+);
+
+-- Milestone 4: politician portal accounts (separate from citizen users)
+create table politicianAccount (
+    politicianID int auto_increment primary key,
+    fullName nvarchar(120) not null,
+    email nvarchar(200) not null,
+    passwordHash char(60) not null,
+    role nvarchar(80) not null,
+    organization nvarchar(200) not null,
+    territoryType varchar(32) not null,
+    territoryLabel nvarchar(200) not null,
+    territoryCityID int,
+    officialSourceUrl nvarchar(500),
+    accountStatus varchar(32) not null default 'payment_pending',
+    paymentStatus varchar(32) not null default 'unpaid',
+    stripeCustomerID varchar(255),
+    stripePaymentIntentID varchar(255),
+    stripeCheckoutSessionID varchar(255),
+    figureID int,
+    submittedAt timestamp null,
+    decisionAt timestamp null,
+    slaDueAt timestamp null,
+    decidedByAdminID int,
+    internalNotes text,
+    createdAt timestamp default current_timestamp,
+    updatedAt timestamp default current_timestamp on update current_timestamp,
+    unique key uq_politician_email (email),
+    key idx_politician_status (accountStatus),
+    key idx_politician_payment (paymentStatus),
+    foreign key (territoryCityID) references city(cityID) on update cascade on delete set null,
+    foreign key (figureID) references publicFigure(figureID) on update cascade on delete set null,
+    foreign key (decidedByAdminID) references admins(adminID) on update cascade on delete set null
+);
+
+create table politicianStatusHistory (
+    historyID bigint auto_increment primary key,
+    politicianID int not null,
+    status varchar(32) not null,
+    note text,
+    changedByAdminID int,
+    changedAt timestamp default current_timestamp,
+    key idx_pol_hist_politician (politicianID),
+    foreign key (politicianID) references politicianAccount(politicianID) on update cascade on delete cascade,
+    foreign key (changedByAdminID) references admins(adminID) on update cascade on delete set null
 );
 
 -- Legacy API views (read-only aliases over ballot / ballotVote)

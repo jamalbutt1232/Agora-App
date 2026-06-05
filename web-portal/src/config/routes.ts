@@ -1,0 +1,19 @@
+export const routes = {
+  home: "/",
+  auth: {
+    politicianLogin: "/auth/politician-login",
+    politicianSignup: "/auth/politician-signup",
+    adminLogin: "/auth/admin-login",
+  },
+  politician: {
+    dashboard: "/politician/dashboard",
+    payment: "/politician/payment",
+    verificationStatus: "/politician/verification-status",
+  },
+  admin: {
+    applications: "/admin/politician-applications",
+    applicationDetail: (id: string | number) =>
+      `/admin/politician-applications/${id}`,
+    legacyNote: "/admin/legacy",
+  },
+} as const;

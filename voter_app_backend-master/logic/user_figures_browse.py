@@ -11,6 +11,7 @@ from logic.jwt_auth import decode_citizen_user_id, token_required
 from logic.request_payload import merged_payload
 
 from logic.sql_errors import sql_error_response
+from logic.politician_service import CITIZEN_VISIBLE_FIGURE_SQL
 from logic.vote_limits import golden_vote_used
 
 
@@ -71,6 +72,8 @@ def _annotate_like_flags(rows, golden_vote_used_flag=False):
 
         rows[idx]["isDisliked"] = answer == 0 and not is_golden
 
+        rows[idx]["isVerified"] = _normalize_bit(row.get("isVerified")) == 1
+
     return rows
 
 
@@ -97,19 +100,18 @@ class getPublicFigure(Resource):
 
             return {"error": "empty post variables"}, 400
 
-        query = """
-
-            select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote
-
+        query = (
+            """
+            select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote,
+                   publicFigure.isVerified
             from publicFigure
-
             left join (
-
                 select * from publicFigureVotes where userID = %(userID)s
-
             ) as tt on publicFigure.figureID = tt.figureID
-
-        """
+            WHERE 1=1
+            """
+            + CITIZEN_VISIBLE_FIGURE_SQL
+        )
 
         conn = DB.connection.get_connection()
 
@@ -167,28 +169,21 @@ class getPublicFigureDetail(Resource):
 
         try:
 
-            cursor.execute(
-
+            query = (
                 """
-
                 select publicFigure.figureID, PFname, picture, designation, cityID,
-
-                       pfVotes.answer, pfVotes.isGoldenvote
-
+                       pfVotes.answer, pfVotes.isGoldenvote, publicFigure.isVerified
                 from publicFigure
-
                 left join publicFigureVotes pfVotes
-
                   on pfVotes.figureID = publicFigure.figureID
-
                  and pfVotes.userID = %(userID)s
-
                 where publicFigure.figureID = %(pfID)s
-
-                """,
-
+                """
+                + CITIZEN_VISIBLE_FIGURE_SQL
+            )
+            cursor.execute(
+                query,
                 {"pfID": pfID, "userID": userID},
-
             )
 
             results = cursor.fetchall()
@@ -229,19 +224,18 @@ class getVotedThisWeekPublicFigure(Resource):
 
             return {"error": "empty post variables"}, 400
 
-        query = """
-
-            select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote
-
+        query = (
+            """
+            select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote,
+                   publicFigure.isVerified
             from publicFigure
-
             join (
-
                 select * from publicFigureVotes where userID = %(userID)s
-
             ) as tt on publicFigure.figureID = tt.figureID
-
-        """
+            WHERE 1=1
+            """
+            + CITIZEN_VISIBLE_FIGURE_SQL
+        )
 
         conn = DB.connection.get_connection()
 
@@ -297,30 +291,23 @@ class getNotvotedThisWeek(Resource):
 
         try:
 
-            cursor.execute(
-
+            query = (
                 """
-
-                select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote
-
+                select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote,
+                       publicFigure.isVerified
                 from publicFigureVotingHistory
-
                 join publicFigure on publicFigureVotingHistory.figureID = publicFigure.figureID
-
                 where publicFigureVotingHistory.userID = %(userID)s
-
                   and publicFigureVotingHistory.voteTime < NOW() - interval 7 day
-
                   and publicFigureVotingHistory.figureID not in (
-
                       select figureID from publicFigureVotes where userID = %(userID)s
-
                   )
-
-                """,
-
+                """
+                + CITIZEN_VISIBLE_FIGURE_SQL
+            )
+            cursor.execute(
+                query,
                 {"userID": user_id},
-
             )
 
             results = cursor.fetchall()

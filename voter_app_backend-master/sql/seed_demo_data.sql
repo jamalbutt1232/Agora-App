@@ -351,6 +351,8 @@ FROM ballot b
 WHERE b.ballotKind = 'CONSULTATION'
   AND b.details LIKE 'demo_seed_slug:%';
 
+UPDATE publicFigure SET isVerified = 1 WHERE PFname LIKE 'Demo %';
+
 -- ============================================================================
 -- 5. Sanity check (optional; comment out for automated pipelines)
 -- ============================================================================

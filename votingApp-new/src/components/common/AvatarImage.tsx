@@ -1,9 +1,9 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from "react-native";
 
 import { APP_PRIMARY, APP_SURFACE_LAVENDER } from "../../constants/appTheme";
-import { isRemoteImageUri } from "../../utils/imageUri";
+import { isDisplayableImageUri } from "../../utils/imageUri";
 
 type Props = {
   uri?: string | null;
@@ -23,7 +23,13 @@ export function AvatarImage({
   iconSize,
 }: Props) {
   const [failed, setFailed] = useState(false);
-  const remote = isRemoteImageUri(uri) && !failed;
+  const trimmedUri = (uri ?? "").trim();
+
+  useEffect(() => {
+    setFailed(false);
+  }, [trimmedUri]);
+
+  const showImage = isDisplayableImageUri(trimmedUri) && !failed;
   const label = (initials ?? "").trim().slice(0, 2).toUpperCase();
 
   return (
@@ -38,9 +44,9 @@ export function AvatarImage({
         style,
       ]}
     >
-      {remote ? (
+      {showImage ? (
         <Image
-          source={{ uri: uri!.trim() }}
+          source={{ uri: trimmedUri }}
           style={[{ width: size, height: size }, imageStyle]}
           resizeMode="cover"
           onError={() => setFailed(true)}

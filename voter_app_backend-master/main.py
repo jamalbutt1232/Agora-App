@@ -22,6 +22,7 @@ from logic.adminCore import adminCoreBp
 from logic.media_routes import register_media_routes
 from logic.userCore import userCoreBp
 from logic.adminAuth import adminAuthBp
+from logic.politicianCore import politicianCoreBp
 import boto3, botocore
 from flask_mail import Mail,  Message
 import stripe
@@ -48,6 +49,7 @@ app.register_blueprint(userAuthBp)
 app.register_blueprint(adminCoreBp)
 app.register_blueprint(userCoreBp)
 app.register_blueprint(adminAuthBp)
+app.register_blueprint(politicianCoreBp)
 
 
 @app.route("/")

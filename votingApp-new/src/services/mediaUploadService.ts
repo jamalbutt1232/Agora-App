@@ -1,5 +1,7 @@
 import { apiRoutes } from "../constants/apiRoutes";
+import { appConfig } from "../constants/appConfig";
 import { useAuthStore } from "../store/authStore";
+import { citizenProfilePictureUri } from "../utils/imageUri";
 
 import { apiClient } from "./apiClient";
 
@@ -19,6 +21,12 @@ function requireAuthToken(): string {
   return token;
 }
 
+function normalizeMimeType(fileType: string): string {
+  const raw = fileType.trim().toLowerCase();
+  if (raw === "image/jpg") return "image/jpeg";
+  return raw;
+}
+
 /** `POST /media/presigned-upload` — returns presigned PUT URL (credentials stay on server). */
 export async function requestPresignedUpload(input: {
   fileName: string;
@@ -31,7 +39,7 @@ export async function requestPresignedUpload(input: {
     apiRoutes.media.presignedUpload,
     {
       fileName: input.fileName,
-      fileType: input.fileType,
+      fileType: normalizeMimeType(input.fileType),
       folder: input.folder,
       ...(input.fileSize != null ? { fileSize: input.fileSize } : {}),
     },
@@ -67,24 +75,24 @@ export async function requestPresignedUpload(input: {
   };
 }
 
-/** Upload picked image bytes directly to R2 with presigned PUT URL. */
-export async function uploadLocalImageToPresignedUrl(
+/** Upload bytes directly to R2 with presigned PUT URL. */
+export async function uploadBlobToPresignedUrl(
   uploadUrl: string,
-  localUri: string,
+  body: Blob,
   contentType: string,
 ): Promise<void> {
-  const fileRes = await fetch(localUri);
-  if (!fileRes.ok) {
-    throw new Error("Could not read selected image");
-  }
-  const blob = await fileRes.blob();
   const putRes = await fetch(uploadUrl, {
     method: "PUT",
-    headers: { "Content-Type": contentType },
-    body: blob,
+    headers: { "Content-Type": normalizeMimeType(contentType) },
+    body,
   });
   if (!putRes.ok) {
-    throw new Error(`Image upload failed (${putRes.status})`);
+    const detail = (await putRes.text().catch(() => "")).trim();
+    throw new Error(
+      detail
+        ? `Image upload failed (${putRes.status}): ${detail.slice(0, 240)}`
+        : `Image upload failed (${putRes.status})`,
+    );
   }
 }
 
@@ -95,16 +103,41 @@ export async function uploadImageViaPresignedUrl(input: {
   folder: string;
   fileSize?: number;
 }): Promise<string> {
+  const fileRes = await fetch(input.localUri);
+  if (!fileRes.ok) {
+    throw new Error("Could not read selected image");
+  }
+  const blob = await fileRes.blob();
+  const contentType = normalizeMimeType(input.fileType);
+
   const presigned = await requestPresignedUpload({
     fileName: input.fileName,
-    fileType: input.fileType,
+    fileType: contentType,
     folder: input.folder,
-    fileSize: input.fileSize,
+    // Size check only — not bound into presigned URL (see backend r2_uploads).
+    fileSize: input.fileSize ?? blob.size,
   });
-  await uploadLocalImageToPresignedUrl(
-    presigned.uploadUrl,
-    input.localUri,
-    input.fileType,
-  );
-  return presigned.publicUrl;
+
+  await uploadBlobToPresignedUrl(presigned.uploadUrl, blob, contentType);
+
+  const apiBase = appConfig.apiBaseUrl.replace(/\/$/, "");
+  const fromKey =
+    presigned.key && apiBase
+      ? `${apiBase}/media/object/${presigned.key}`
+      : presigned.publicUrl;
+  return citizenProfilePictureUri(fromKey) ?? fromKey;
+}
+
+/** @deprecated Use uploadBlobToPresignedUrl */
+export async function uploadLocalImageToPresignedUrl(
+  uploadUrl: string,
+  localUri: string,
+  contentType: string,
+): Promise<void> {
+  const fileRes = await fetch(localUri);
+  if (!fileRes.ok) {
+    throw new Error("Could not read selected image");
+  }
+  const blob = await fileRes.blob();
+  await uploadBlobToPresignedUrl(uploadUrl, blob, contentType);
 }
