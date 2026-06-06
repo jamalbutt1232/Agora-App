@@ -56,6 +56,19 @@ describe("publicFigurePictureUri", () => {
     ).toBe("PF-99.webp");
     expect(publicFigureObjectKeyFromPictureUrl("PF-12.jpeg")).toBe("PF-12.jpeg");
   });
+
+  it("rewrites politicians/ object keys through the API media proxy", () => {
+    expect(
+      publicFigurePictureUri(
+        "http://153.92.210.215/media/object/politicians/abc-123.jpg",
+      ),
+    ).toBe("http://153.92.210.215/media/object/politicians/abc-123.jpg");
+    expect(
+      publicFigurePictureUri(
+        "https://bucket.example.com/politicians/abc-123.jpg",
+      ),
+    ).toBe("http://153.92.210.215/media/object/politicians/abc-123.jpg");
+  });
 });
 
 describe("initialsFromDisplayName", () => {

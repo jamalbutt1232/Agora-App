@@ -21,6 +21,7 @@ export type PoliticianSignupPayload = {
   territoryType: PoliticianTerritoryType;
   territoryLabel: string;
   officialSourceUrl?: string;
+  pictureUrl?: string;
 };
 
 export type PoliticianSignupResult = {

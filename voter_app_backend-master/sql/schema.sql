@@ -211,6 +211,7 @@ create table politicianAccount (
     territoryLabel nvarchar(200) not null,
     territoryCityID int,
     officialSourceUrl nvarchar(500),
+    picture nvarchar(500),
     accountStatus varchar(32) not null default 'payment_pending',
     paymentStatus varchar(32) not null default 'unpaid',
     stripeCustomerID varchar(255),

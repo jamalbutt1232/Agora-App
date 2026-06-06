@@ -39,6 +39,9 @@ export async function politicianSignup(
       ...(payload.officialSourceUrl?.trim()
         ? { officialSourceUrl: payload.officialSourceUrl.trim() }
         : {}),
+      ...(payload.pictureUrl?.trim()
+        ? { pictureUrl: payload.pictureUrl.trim() }
+        : {}),
     },
     { validateStatus: () => true },
   );

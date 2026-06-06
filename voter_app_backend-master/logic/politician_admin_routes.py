@@ -141,6 +141,7 @@ class AdminApproveApplication(_AdminDecisionBase):
         figure_id = row.get("figureID")
         city_id = row.get("territoryCityID")
         now = datetime.utcnow()
+        picture = (row.get("picture") or "").strip() or None
 
         if figure_id:
             cursor.execute(
@@ -152,6 +153,7 @@ class AdminApproveApplication(_AdminDecisionBase):
                     territoryType = %(tt)s,
                     territoryLabel = %(tl)s,
                     cityID = COALESCE(%(city)s, cityID),
+                    picture = COALESCE(%(picture)s, picture),
                     isVerified = 1,
                     politicianID = %(pid)s
                 WHERE figureID = %(fid)s
@@ -163,6 +165,7 @@ class AdminApproveApplication(_AdminDecisionBase):
                     "tt": row.get("territoryType"),
                     "tl": row.get("territoryLabel"),
                     "city": city_id,
+                    "picture": picture,
                     "pid": pid,
                     "fid": figure_id,
                 },
@@ -171,14 +174,15 @@ class AdminApproveApplication(_AdminDecisionBase):
             cursor.execute(
                 """
                 INSERT INTO publicFigure (
-                    PFname, designation, organization, territoryType, territoryLabel,
+                    PFname, picture, designation, organization, territoryType, territoryLabel,
                     cityID, isVerified, politicianID
                 ) VALUES (
-                    %(name)s, %(role)s, %(org)s, %(tt)s, %(tl)s, %(city)s, 1, %(pid)s
+                    %(name)s, %(picture)s, %(role)s, %(org)s, %(tt)s, %(tl)s, %(city)s, 1, %(pid)s
                 )
                 """,
                 {
                     "name": row.get("fullName"),
+                    "picture": picture,
                     "role": row.get("role"),
                     "org": row.get("organization"),
                     "tt": row.get("territoryType"),

@@ -81,6 +81,7 @@ def serialize_politician_row(row: dict[str, Any]) -> dict[str, Any]:
         "territoryType": row.get("territoryType") or "",
         "territoryLabel": row.get("territoryLabel") or "",
         "officialSourceUrl": row.get("officialSourceUrl"),
+        "pictureUrl": row.get("picture"),
         "status": public_status,
         "paymentStatus": payment_status,
         "submittedAt": submitted.isoformat() if isinstance(submitted, datetime) else submitted,

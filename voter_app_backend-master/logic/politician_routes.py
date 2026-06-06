@@ -19,6 +19,8 @@ from logic.politician_service import (
     resolve_territory_city_id,
     serialize_politician_row,
 )
+from logic.r2_uploads import request_public_api_base_url
+from logic.user_profile import _picture_url_from_payload
 
 try:
     import bcrypt as _bcrypt
@@ -78,6 +80,7 @@ class PoliticianSignup(Resource):
         territory_type = (body.get("territoryType") or "").strip().lower()
         territory_label = (body.get("territoryLabel") or "").strip()
         official_source = (body.get("officialSourceUrl") or "").strip() or None
+        picture_raw = (body.get("pictureUrl") or body.get("picture") or "").strip() or None
 
         missing = [
             name
@@ -105,6 +108,17 @@ class PoliticianSignup(Resource):
         if not ok:
             return {"error": email_err or "invalid email"}, 400
 
+        picture_url = None
+        if picture_raw:
+            api_base = request_public_api_base_url()
+            stored, pic_err = _picture_url_from_payload(
+                picture_raw,
+                api_base_override=api_base or None,
+            )
+            if pic_err:
+                return pic_err
+            picture_url = stored
+
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
@@ -121,11 +135,11 @@ class PoliticianSignup(Resource):
                 INSERT INTO politicianAccount (
                     fullName, email, passwordHash, role, organization,
                     territoryType, territoryLabel, territoryCityID, officialSourceUrl,
-                    accountStatus, paymentStatus, submittedAt
+                    picture, accountStatus, paymentStatus, submittedAt
                 ) VALUES (
                     %(fullName)s, %(email)s, %(passwordHash)s, %(role)s, %(organization)s,
                     %(territoryType)s, %(territoryLabel)s, %(cityID)s, %(officialSourceUrl)s,
-                    'payment_pending', 'unpaid', %(submittedAt)s
+                    %(picture)s, 'payment_pending', 'unpaid', %(submittedAt)s
                 )
                 """,
                 {
@@ -138,6 +152,7 @@ class PoliticianSignup(Resource):
                     "territoryLabel": territory_label,
                     "cityID": city_id,
                     "officialSourceUrl": official_source,
+                    "picture": picture_url,
                     "submittedAt": now,
                 },
             )

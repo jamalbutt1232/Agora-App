@@ -9,6 +9,9 @@ const PROFILE_OBJECT_KEY_RE =
 const PUBLIC_FIGURE_OBJECT_KEY_RE =
   /(PF-\d+\.(?:jpg|jpeg|png|webp))/i;
 
+const MEDIA_OBJECT_KEY_RE =
+  /((?:profiles|politicians)\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp))/i;
+
 function configuredPublicBases(): string[] {
   const bases: string[] = [];
   const r2 = process.env.EXPO_PUBLIC_R2_PUBLIC_URL?.trim().replace(/\/$/, "");
@@ -42,20 +45,22 @@ export function isDisplayableImageUri(uri: string | null | undefined): boolean {
   return s.startsWith("file://") || s.startsWith("content://");
 }
 
-/** Extract `PF-<id>.<ext>` from API proxy, R2, S3, or bare key values. */
+/** Extract displayable R2 object key from public-figure picture values. */
 export function publicFigureObjectKeyFromPictureUrl(
   picture: string | null | undefined,
 ): string | null {
   const s = (picture ?? "").trim();
   if (isBlankPictureValue(s)) return null;
   if (/^PF-\d+\.\w+$/i.test(s)) return s;
-  const match = s.match(PUBLIC_FIGURE_OBJECT_KEY_RE);
-  return match ? match[1]! : null;
+  const pfMatch = s.match(PUBLIC_FIGURE_OBJECT_KEY_RE);
+  if (pfMatch) return pfMatch[1]!;
+  const mediaMatch = s.match(MEDIA_OBJECT_KEY_RE);
+  return mediaMatch ? mediaMatch[1]! : null;
 }
 
 /**
  * Resolve `publicFigure.picture` for display (API proxy, full URL, S3/R2 key, or empty).
- * Prefer `/media/object/PF-…` when the API base is configured so private buckets still load.
+ * Prefer `/media/object/…` when the API base is configured so private buckets still load.
  */
 export function publicFigurePictureUri(
   picture: string | null | undefined,
@@ -78,14 +83,21 @@ export function publicFigurePictureUri(
   for (const base of configuredPublicBases()) {
     if (s.startsWith(`${base}/`)) {
       const key = s.slice(base.length + 1);
-      if (publicFigureObjectKeyFromPictureUrl(key) && apiBase) {
-        return `${apiBase}/media/object/${key}`;
+      const resolvedKey = publicFigureObjectKeyFromPictureUrl(key) ?? key;
+      if (resolvedKey && apiBase) {
+        return `${apiBase}/media/object/${resolvedKey}`;
       }
       return s;
     }
   }
 
-  if (/^https?:\/\//i.test(s)) return s;
+  if (/^https?:\/\//i.test(s)) {
+    const embeddedKey = publicFigureObjectKeyFromPictureUrl(s);
+    if (embeddedKey && apiBase) {
+      return `${apiBase}/media/object/${embeddedKey}`;
+    }
+    return s;
+  }
 
   for (const base of configuredPublicBases()) {
     if (/^PF-\d+\.\w+$/i.test(s)) return `${base}/${s}`;

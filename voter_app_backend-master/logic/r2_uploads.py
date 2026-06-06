@@ -35,6 +35,10 @@ _PROFILE_OBJECT_KEY_RE = re.compile(
     r"(profiles/[a-f0-9-]+\.(?:jpg|jpeg|png|webp))",
     re.IGNORECASE,
 )
+_MEDIA_OBJECT_KEY_RE = re.compile(
+    r"((?:profiles|politicians)/[a-z0-9-]+\.(?:jpg|jpeg|png|webp)|PF-\d+\.(?:jpg|jpeg|png|webp))",
+    re.IGNORECASE,
+)
 
 
 class R2UploadError(Exception):
@@ -167,6 +171,22 @@ def extract_profile_object_key(url: str) -> str | None:
     return key
 
 
+def extract_media_object_key(url: str) -> str | None:
+    """Extract R2 object key for profiles/, politicians/, or PF-<id>.<ext> URLs."""
+    trimmed = (url or "").strip()
+    if not trimmed:
+        return None
+    if re.fullmatch(r"PF-\d+\.(?:jpg|jpeg|png|webp)", trimmed, re.IGNORECASE):
+        return trimmed
+    match = _MEDIA_OBJECT_KEY_RE.search(trimmed)
+    if not match:
+        return None
+    key = match.group(1)
+    if key.lower().endswith(".jpeg"):
+        return f"{key[:-5]}.jpg"
+    return key
+
+
 def public_url_for_key(
     object_key: str,
     api_base_override: str | None = None,
@@ -191,7 +211,7 @@ def canonical_profile_picture_url(
         api_base_override or request_public_api_base_url(),
     )
     if r2_profile_urls_via_api() and api_base:
-        key = extract_profile_object_key(trimmed)
+        key = extract_media_object_key(trimmed)
         if key:
             return f"{api_base.rstrip('/')}/media/object/{key}"
     return trimmed
@@ -221,12 +241,12 @@ def is_allowed_public_picture_url(
     if s3_base:
         bases.append(s3_base.rstrip("/"))
     if any(
-        trimmed.startswith(f"{base}/") or trimmed == base
+        trimmed.startswith(base.rstrip("/") + "/") or trimmed == base.rstrip("/")
         for base in bases
         if base
     ):
         return True
-    if r2_profile_urls_via_api() and extract_profile_object_key(trimmed):
+    if r2_profile_urls_via_api() and extract_media_object_key(trimmed):
         return bool(api_base)
     return False
 

@@ -15,6 +15,13 @@ from logic.politician_service import CITIZEN_VISIBLE_FIGURE_SQL
 from logic.vote_limits import golden_vote_used
 
 
+_PICTURE_COALESCE = (
+    "COALESCE(NULLIF(TRIM(publicFigure.picture), ''), NULLIF(TRIM(pa.picture), '')) AS picture"
+)
+_POLITICIAN_PICTURE_JOIN = (
+    "LEFT JOIN politicianAccount pa ON pa.politicianID = publicFigure.politicianID"
+)
+
 
 def _normalize_bit(value):
 
@@ -102,9 +109,14 @@ class getPublicFigure(Resource):
 
         query = (
             """
-            select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote,
+            select publicFigure.figureID, PFname, """
+            + _PICTURE_COALESCE
+            + """, designation, answer, cityID, isGoldenvote,
                    publicFigure.isVerified
             from publicFigure
+            """
+            + _POLITICIAN_PICTURE_JOIN
+            + """
             left join (
                 select * from publicFigureVotes where userID = %(userID)s
             ) as tt on publicFigure.figureID = tt.figureID
@@ -171,9 +183,14 @@ class getPublicFigureDetail(Resource):
 
             query = (
                 """
-                select publicFigure.figureID, PFname, picture, designation, cityID,
+                select publicFigure.figureID, PFname, """
+                + _PICTURE_COALESCE
+                + """, designation, cityID,
                        pfVotes.answer, pfVotes.isGoldenvote, publicFigure.isVerified
                 from publicFigure
+                """
+                + _POLITICIAN_PICTURE_JOIN
+                + """
                 left join publicFigureVotes pfVotes
                   on pfVotes.figureID = publicFigure.figureID
                  and pfVotes.userID = %(userID)s
@@ -226,9 +243,14 @@ class getVotedThisWeekPublicFigure(Resource):
 
         query = (
             """
-            select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote,
+            select publicFigure.figureID, PFname, """
+            + _PICTURE_COALESCE
+            + """, designation, answer, cityID, isGoldenvote,
                    publicFigure.isVerified
             from publicFigure
+            """
+            + _POLITICIAN_PICTURE_JOIN
+            + """
             join (
                 select * from publicFigureVotes where userID = %(userID)s
             ) as tt on publicFigure.figureID = tt.figureID
@@ -293,10 +315,15 @@ class getNotvotedThisWeek(Resource):
 
             query = (
                 """
-                select publicFigure.figureID, PFname, picture, designation, answer, cityID, isGoldenvote,
+                select publicFigure.figureID, PFname, """
+                + _PICTURE_COALESCE
+                + """, designation, answer, cityID, isGoldenvote,
                        publicFigure.isVerified
                 from publicFigureVotingHistory
                 join publicFigure on publicFigureVotingHistory.figureID = publicFigure.figureID
+                """
+                + _POLITICIAN_PICTURE_JOIN
+                + """
                 where publicFigureVotingHistory.userID = %(userID)s
                   and publicFigureVotingHistory.voteTime < NOW() - interval 7 day
                   and publicFigureVotingHistory.figureID not in (

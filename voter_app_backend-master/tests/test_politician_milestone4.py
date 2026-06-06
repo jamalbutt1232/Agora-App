@@ -36,6 +36,33 @@ def politician_tables(require_db, app):
     )
     if not row or int(row["c"]) == 0:
         pytest.skip("Run sql/migrations/005_politician_milestone4.sql first")
+
+    pic_col = db_fetch_one(
+        app,
+        """
+        SELECT COUNT(*) AS c FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'politicianAccount'
+          AND COLUMN_NAME = 'picture'
+        """,
+    )
+    if not pic_col or int(pic_col["c"]) == 0:
+        from logic.db import DB
+
+        with app.app_context():
+            conn = DB.connection.get_connection()
+            cur = conn.cursor()
+            try:
+                cur.execute(
+                    """
+                    ALTER TABLE politicianAccount
+                    ADD COLUMN picture NVARCHAR(500) NULL AFTER officialSourceUrl
+                    """
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
     return True
 
 
@@ -117,7 +144,10 @@ def test_admin_verification_flow_creates_verified_figure(
     app, client, admin_token, politician_tables, verified_test_user, monkeypatch
 ):
     monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    monkeypatch.setenv("PUBLIC_API_BASE_URL", "http://153.92.210.215")
+    monkeypatch.setenv("R2_PROFILE_URLS_VIA_API", "1")
     payload = _signup_payload()
+    payload["pictureUrl"] = "http://153.92.210.215/media/object/politicians/test-photo.jpg"
     signup = json_post(client, "/politician/signup", payload).get_json()
     app_id = signup["applicationId"]
 
@@ -143,12 +173,14 @@ def test_admin_verification_flow_creates_verified_figure(
 
     fig = db_fetch_one(
         app,
-        "SELECT isVerified, politicianID, PFname FROM publicFigure WHERE figureID = %(id)s",
+        "SELECT isVerified, politicianID, PFname, picture FROM publicFigure WHERE figureID = %(id)s",
         {"id": figure_id},
     )
     assert fig is not None
     assert int(fig["isVerified"]) == 1
     assert int(fig["politicianID"]) == app_id
+    assert fig.get("picture")
+    assert "politicians/test-photo.jpg" in str(fig.get("picture"))
 
     citizen_headers = {
         "Authorization": f"Bearer {verified_test_user['token']}",
@@ -164,6 +196,8 @@ def test_admin_verification_flow_creates_verified_figure(
     match = [r for r in rows if int(r["figureID"]) == int(figure_id)]
     assert match, "Verified politician should appear in citizen figure list"
     assert match[0].get("isVerified") in (1, True)
+    assert match[0].get("picture")
+    assert "politicians/test-photo.jpg" in str(match[0].get("picture"))
 
 
 def test_admin_reject_and_request_changes(

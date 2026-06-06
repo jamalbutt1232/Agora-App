@@ -15,6 +15,7 @@ import {
 import { PoliticianRequestCard } from "../../components/politician/PoliticianRequestCard";
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
 import { AuthSelectField } from "../../components/auth/AuthSelectField";
+import { AvatarImage } from "../../components/common/AvatarImage";
 import { PrimaryCta } from "../../components/ui/PrimaryCta";
 import {
   APP_CANVAS,
@@ -36,6 +37,7 @@ import {
   savePoliticianToken,
   upsertPoliticianRequest,
 } from "../../services/politicianRequestStorage";
+import { uploadImageViaPresignedUrl } from "../../services/mediaUploadService";
 import { useAuthStore } from "../../store/authStore";
 import type {
   PoliticianTerritoryType,
@@ -46,6 +48,11 @@ import {
   politicianFormHasErrors,
   validatePoliticianSignup,
 } from "../../utils/politicianValidation";
+import { initialsFromDisplayName } from "../../utils/imageUri";
+import {
+  pickProfileImageFromLibrary,
+  type PickedProfileImage,
+} from "../../utils/profileImagePicker";
 
 const TERRITORY_TYPES: PoliticianTerritoryType[] = [
   "municipality",
@@ -94,6 +101,8 @@ export function PoliticianRequestScreen() {
     useState<PoliticianTerritoryType>("municipality");
   const [territoryLabel, setTerritoryLabel] = useState("");
   const [officialSourceUrl, setOfficialSourceUrl] = useState("");
+  const [pendingPhoto, setPendingPhoto] = useState<PickedProfileImage | null>(null);
+  const [photoPreviewUri, setPhotoPreviewUri] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const territoryOptions = useMemo(
@@ -162,7 +171,25 @@ export function PoliticianRequestScreen() {
     setTerritoryType("municipality");
     setTerritoryLabel("");
     setOfficialSourceUrl("");
+    setPendingPhoto(null);
+    setPhotoPreviewUri(null);
     setFieldErrors({});
+  }
+
+  async function onPickPhoto() {
+    try {
+      const picked = await pickProfileImageFromLibrary();
+      if (!picked) return;
+      setPhotoPreviewUri(picked.previewUri);
+      setPendingPhoto(picked);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "";
+      if (msg.toLowerCase().includes("permission")) {
+        appAlert(t("common.errorTitle"), t("editProfile.photoPermissionDenied"));
+        return;
+      }
+      appAlert(t("common.errorTitle"), msg || t("editProfile.photoPickError"));
+    }
   }
 
   async function onSubmit() {
@@ -191,7 +218,17 @@ export function PoliticianRequestScreen() {
     setSubmitting(true);
     setFieldErrors({});
     try {
-      const result = await politicianSignup(payload);
+      let pictureUrl: string | undefined;
+      if (pendingPhoto) {
+        pictureUrl = await uploadImageViaPresignedUrl({
+          localUri: pendingPhoto.previewUri,
+          fileName: pendingPhoto.fileName,
+          fileType: pendingPhoto.mimeType,
+          folder: "politicians",
+        });
+      }
+
+      const result = await politicianSignup({ ...payload, pictureUrl });
       const login = await politicianLogin(email.trim(), password);
       await savePoliticianToken(login.token, login.email);
       let stored: StoredPoliticianRequest = {
@@ -276,6 +313,38 @@ export function PoliticianRequestScreen() {
           <Text className="mb-3 font-heading text-lg" style={{ color: APP_PRIMARY }}>
             {t("politicianRequest.formTitle")}
           </Text>
+
+          <View className="mb-4 items-center">
+            <AvatarImage
+              uri={photoPreviewUri}
+              size={88}
+              initials={initialsFromDisplayName(fullName || "?")}
+              iconSize={36}
+              style={{
+                backgroundColor: APP_SURFACE_LAVENDER,
+                borderWidth: 2,
+                borderColor: `${APP_PRIMARY}22`,
+              }}
+            />
+            <Pressable
+              onPress={() => void onPickPhoto()}
+              disabled={submitting}
+              className="mt-3 rounded-full px-4 py-2 active:opacity-90"
+              style={{ backgroundColor: APP_SURFACE_LAVENDER }}
+            >
+              <Text className="font-button text-sm" style={{ color: APP_PRIMARY }}>
+                {photoPreviewUri
+                  ? t("politicianRequest.changePhoto")
+                  : t("politicianRequest.addPhoto")}
+              </Text>
+            </Pressable>
+            <Text
+              className="mt-2 text-center text-xs"
+              style={{ color: APP_INK_MUTED }}
+            >
+              {t("politicianRequest.photoHint")}
+            </Text>
+          </View>
 
           {(
             [
