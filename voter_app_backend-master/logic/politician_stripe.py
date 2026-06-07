@@ -30,6 +30,21 @@ def stripe_configured() -> bool:
     return key.startswith("sk_test_") or key.startswith("sk_live_")
 
 
+def stripe_config_error() -> str | None:
+    """Human-readable hint when Stripe env vars are missing or swapped."""
+    secret = (stripe_secret_key() or "").strip()
+    if not secret:
+        return "STRIPE_SECRET_KEY is not set in backend .env"
+    if secret.startswith("pk_"):
+        return (
+            "STRIPE_SECRET_KEY looks like a publishable key (pk_…). "
+            "Use sk_test_… or sk_live_… in STRIPE_SECRET_KEY and pk_… in STRIPE_PUBLISHABLE_KEY."
+        )
+    if not stripe_configured():
+        return "STRIPE_SECRET_KEY must start with sk_test_ or sk_live_"
+    return None
+
+
 def _refresh_stripe_key() -> None:
     key = stripe_secret_key()
     if key:
@@ -233,7 +248,11 @@ def complete_politician_checkout_session(
 def create_politician_checkout_session(politician_id: int) -> dict[str, Any]:
     """Create Stripe Checkout Session; fee amount from server env only."""
     if not stripe_configured():
-        return {"ok": False, "error": "stripe not configured", "checkoutUrl": None}
+        return {
+            "ok": False,
+            "error": stripe_config_error() or "stripe not configured",
+            "checkoutUrl": None,
+        }
 
     if not _rate_limit_check(politician_id):
         return {"ok": False, "error": "too many checkout attempts; try again later", "checkoutUrl": None}

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  filterOwnPoliticianRequests,
+  isOwnPoliticianRequest,
+} from "../services/politicianRequestStorage";
+import {
   politicianFormHasErrors,
   validatePoliticianSignup,
 } from "../utils/politicianValidation";
@@ -62,6 +66,41 @@ describe("publicFigureIsOwnProfile", () => {
   it("returns false otherwise", () => {
     expect(publicFigureIsOwnProfile({})).toBe(false);
     expect(publicFigureIsOwnProfile({ isOwnProfile: 0 })).toBe(false);
+  });
+});
+
+describe("filterOwnPoliticianRequests", () => {
+  const mine = {
+    id: 1,
+    fullName: "Jane Doe",
+    email: "jane@example.com",
+    role: "Mayor",
+    organization: "Comune",
+    territoryType: "municipality" as const,
+    territoryLabel: "Roma",
+    status: "payment_pending" as const,
+    linkedUserId: 42,
+  };
+  const other = {
+    ...mine,
+    id: 2,
+    email: "other@example.com",
+    linkedUserId: 99,
+  };
+
+  it("keeps requests linked to the citizen account", () => {
+    expect(
+      isOwnPoliticianRequest(mine, { citizenUserId: "42", citizenEmail: "jane@example.com" }),
+    ).toBe(true);
+  });
+
+  it("drops applications from other users", () => {
+    const filtered = filterOwnPoliticianRequests([mine, other], {
+      citizenUserId: "42",
+      citizenEmail: "jane@example.com",
+    });
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]?.email).toBe("jane@example.com");
   });
 });
 

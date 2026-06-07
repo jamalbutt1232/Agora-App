@@ -13,6 +13,9 @@ export type PoliticianVerificationStatus =
   | "rejected"
   | "changes_requested";
 
+/** Stripe participation fee state (`politicianAccount.paymentStatus`). */
+export type PoliticianPaymentStatus = "unpaid" | "paid";
+
 export type PoliticianApplication = {
   id: number;
   fullName: string;
@@ -23,6 +26,7 @@ export type PoliticianApplication = {
   territoryLabel: string;
   officialSourceUrl?: string | null;
   status: PoliticianVerificationStatus;
+  paymentStatus: PoliticianPaymentStatus;
   submittedAt: string;
   decisionAt?: string | null;
   internalNotes?: string | null;

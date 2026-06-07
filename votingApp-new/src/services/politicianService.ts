@@ -2,6 +2,7 @@ import axios from "axios";
 
 import { apiRoutes } from "../constants/apiRoutes";
 import { appConfig } from "../constants/appConfig";
+import { apiClient } from "./apiClient";
 import type {
   PoliticianApplicationStatus,
   PoliticianSession,
@@ -85,6 +86,19 @@ export async function politicianLogin(
     throw new Error("Unexpected login response");
   }
   return session;
+}
+
+export async function fetchMyPoliticianApplications(): Promise<
+  PoliticianApplicationStatus[]
+> {
+  const { data, status } = await apiClient.get<unknown>(
+    apiRoutes.user.politicianApplications,
+    { validateStatus: () => true },
+  );
+  if (status !== 200) {
+    throw parseApiError(data, status);
+  }
+  return Array.isArray(data) ? (data as PoliticianApplicationStatus[]) : [];
 }
 
 export async function fetchPoliticianStatus(

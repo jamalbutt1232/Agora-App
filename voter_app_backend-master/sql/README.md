@@ -16,6 +16,7 @@ Canonical database name: **`voterApp`**
 | `triggers.sql` | Append-only public-figure vote history triggers |
 | `events.sql` | Daily MySQL events (trend rollup, delete votes older than 7 days) |
 | `dev_queries.sql` | **Ad-hoc only** — not part of install |
+| `stripe_integration.sql` | **Reference:** Stripe tables, payment flow, views (`v_politician_stripe_payments`, `v_citizen_politician_applications`); optional apply after install |
 | `migrations/` | One-time upgrades for **existing** databases (skip on fresh install) |
 
 ## Table model (Schema V2)
@@ -27,6 +28,7 @@ Canonical database name: **`voterApp`**
 - Politicians: `publicFigure`, `publicFigureVotes`, `publicFigureVotingHistory`, `publicFigureFavourites`, `voteHistory`
 - Polls: `ballot`, `ballotLocation`, `ballotOption`, `ballotVote`, `surveyTopic`
 - Other: `suggestions`, `complaints`, `premiumSubscription`
+- Milestone 4 / Stripe: `politicianAccount`, `politicianStatusHistory` (see `stripe_integration.sql`)
 
 **Compatibility views (API / legacy names — do not insert directly)**
 

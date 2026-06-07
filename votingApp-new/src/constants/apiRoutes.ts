@@ -43,5 +43,6 @@ export const apiRoutes = {
     getSurveys: "/user/getSurveys",
     getSurveyResults: "/user/getSurveyResults",
     voteOnSurvey: "/user/voteOnSurvey",
+    politicianApplications: "/user/politician-applications",
   },
 } as const;

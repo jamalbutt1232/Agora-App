@@ -8,7 +8,12 @@ import { ApplicationsTable } from "@/components/admin/applications-table";
 import { LoadingBlock, ErrorState } from "@/components/common/state-messages";
 import { fetchPoliticianApplications } from "@/lib/api/politician";
 import { getAdminToken } from "@/lib/auth/session";
-import type { PoliticianApplication, PoliticianVerificationStatus } from "@/types/politician";
+import type {
+  PoliticianApplication,
+  PoliticianPaymentStatus,
+  PoliticianVerificationStatus,
+} from "@/types/politician";
+import { paymentStatusLabels } from "@/lib/constants/payment-status";
 import { verificationStatusLabels } from "@/lib/constants/verification-status";
 
 export default function PoliticianApplicationsPage() {
@@ -17,6 +22,9 @@ export default function PoliticianApplicationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<
     PoliticianVerificationStatus | "all"
+  >("all");
+  const [paymentFilter, setPaymentFilter] = useState<
+    PoliticianPaymentStatus | "all"
   >("all");
   const [search, setSearch] = useState("");
 
@@ -34,6 +42,7 @@ export default function PoliticianApplicationsPage() {
   const filtered = useMemo(() => {
     return rows.filter((r) => {
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (paymentFilter !== "all" && r.paymentStatus !== paymentFilter) return false;
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return (
@@ -42,7 +51,7 @@ export default function PoliticianApplicationsPage() {
         r.role.toLowerCase().includes(q)
       );
     });
-  }, [rows, statusFilter, search]);
+  }, [rows, statusFilter, paymentFilter, search]);
 
   return (
     <div className="space-y-6">
@@ -63,6 +72,25 @@ export default function PoliticianApplicationsPage() {
               (s) => (
                 <option key={s} value={s}>
                   {verificationStatusLabels[s]}
+                </option>
+              ),
+            )}
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="payment">Payment</Label>
+          <Select
+            id="payment"
+            value={paymentFilter}
+            onChange={(e) =>
+              setPaymentFilter(e.target.value as PoliticianPaymentStatus | "all")
+            }
+          >
+            <option value="all">All payments</option>
+            {(Object.keys(paymentStatusLabels) as PoliticianPaymentStatus[]).map(
+              (s) => (
+                <option key={s} value={s}>
+                  {paymentStatusLabels[s]}
                 </option>
               ),
             )}

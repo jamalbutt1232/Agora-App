@@ -26,15 +26,19 @@ import {
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
 import {
+  fetchMyPoliticianApplications,
   fetchPoliticianStatus,
   politicianLogin,
   politicianSignup,
 } from "../../services/politicianService";
 import {
   applicationToStored,
+  filterOwnPoliticianRequests,
   loadPoliticianRequests,
   loadPoliticianToken,
+  savePoliticianRequests,
   savePoliticianToken,
+  type PoliticianRequestOwner,
   upsertPoliticianRequest,
 } from "../../services/politicianRequestStorage";
 import { uploadImageViaPresignedUrl } from "../../services/mediaUploadService";
@@ -84,6 +88,7 @@ function statusMessageKey(
 export function PoliticianRequestScreen() {
   const { t } = useTranslation();
   const citizenEmail = useAuthStore((s) => s.session?.email?.trim().toLowerCase());
+  const citizenUserId = useAuthStore((s) => s.session?.userId);
   const citizenToken = useAuthStore((s) => s.session?.token);
 
   const [requests, setRequests] = useState<StoredPoliticianRequest[]>([]);
@@ -115,41 +120,57 @@ export function PoliticianRequestScreen() {
     [t],
   );
 
-  const markMine = useCallback(
-    (list: StoredPoliticianRequest[]) =>
-      list.map((r) => ({
-        ...r,
-        isMine: Boolean(citizenEmail && r.email.toLowerCase() === citizenEmail),
-      })),
-    [citizenEmail],
-  );
-
-  const refreshFromToken = useCallback(async () => {
-    const stored = await loadPoliticianToken();
-    if (!stored) return;
-    try {
-      const status = await fetchPoliticianStatus(stored.token);
-      await upsertPoliticianRequest(
-        applicationToStored({ ...status, email: stored.email }),
-      );
-    } catch {
-      /* token expired — ignore */
-    }
-  }, []);
+  const requestOwner = useCallback(async (): Promise<PoliticianRequestOwner> => {
+    const politicianToken = await loadPoliticianToken();
+    return {
+      citizenEmail,
+      citizenUserId,
+      politicianEmail: politicianToken?.email,
+    };
+  }, [citizenEmail, citizenUserId]);
 
   const loadList = useCallback(async () => {
     setError(null);
     try {
-      await refreshFromToken();
-      const list = markMine(await loadPoliticianRequests());
-      setRequests(list);
+      const owner = await requestOwner();
+      let list: StoredPoliticianRequest[] = [];
+
+      if (citizenToken) {
+        try {
+          const remote = await fetchMyPoliticianApplications();
+          list = remote.map((app) => ({
+            ...applicationToStored(app),
+            isMine: true,
+          }));
+          await savePoliticianRequests(list);
+        } catch {
+          list = filterOwnPoliticianRequests(await loadPoliticianRequests(), owner);
+        }
+      } else {
+        list = filterOwnPoliticianRequests(await loadPoliticianRequests(), owner);
+      }
+
+      const politicianToken = await loadPoliticianToken();
+      if (politicianToken) {
+        try {
+          const status = await fetchPoliticianStatus(politicianToken.token);
+          list = await upsertPoliticianRequest(
+            { ...applicationToStored(status), isMine: true },
+            owner,
+          );
+        } catch {
+          /* token expired — ignore */
+        }
+      }
+
+      setRequests(filterOwnPoliticianRequests(list, owner).map((r) => ({ ...r, isMine: true })));
     } catch (e) {
       setError(e instanceof Error ? e.message : t("common.tryLater"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [markMine, refreshFromToken, t]);
+  }, [citizenToken, requestOwner, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -250,7 +271,11 @@ export function PoliticianRequestScreen() {
       } catch {
         /* keep login status */
       }
-      const list = markMine(await upsertPoliticianRequest(stored));
+      const owner = await requestOwner();
+      const list = filterOwnPoliticianRequests(
+        await upsertPoliticianRequest({ ...stored, isMine: true }, owner),
+        owner,
+      ).map((r) => ({ ...r, isMine: true }));
       setRequests(list);
       setShowForm(false);
       resetForm();

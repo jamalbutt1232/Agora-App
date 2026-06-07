@@ -23,6 +23,11 @@ import {
 import { getAdminToken } from "@/lib/auth/session";
 import { routes } from "@/config/routes";
 import {
+  paymentStatusLabels,
+  paymentStatusVariants,
+  normalizePaymentStatus,
+} from "@/lib/constants/payment-status";
+import {
   verificationStatusLabels,
   verificationStatusVariants,
 } from "@/lib/constants/verification-status";
@@ -79,6 +84,8 @@ export default function ApplicationDetailPage() {
   if (error && !app) return <ErrorState message={error} />;
   if (!app) return <ErrorState message="Application not found" />;
 
+  const payment = normalizePaymentStatus(app.paymentStatus);
+
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Button variant="ghost" size="sm" asChild>
@@ -134,6 +141,31 @@ export default function ApplicationDetailPage() {
               </p>
             </div>
           ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Participation fee</CardTitle>
+          <CardDescription>
+            Stripe one-time registration payment before verification.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <span className="text-muted-foreground">Payment status</span>
+            <p className="mt-1">
+              <Badge variant={paymentStatusVariants[payment]}>
+                {paymentStatusLabels[payment]}
+              </Badge>
+            </p>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Stripe reference</span>
+            <p className="mt-1 font-mono text-xs break-all">
+              {app.paymentReference ?? "—"}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -204,7 +236,9 @@ export default function ApplicationDetailPage() {
             >
               Request changes
             </Button>
-            {app.status === "payment_pending" ? (
+            {payment === "unpaid" &&
+            (app.status === "payment_pending" ||
+              app.status === "changes_requested") ? (
               <Button
                 variant="secondary"
                 disabled={acting}
@@ -229,7 +263,8 @@ export default function ApplicationDetailPage() {
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">
-            Approve creates a verified public figure profile. Mark paid is for testing until Stripe is wired.
+            Approve creates a verified public figure profile. Mark paid (test) is
+            only available when ALLOW_ADMIN_MARK_PAID is enabled on the API.
           </p>
         </CardContent>
       </Card>

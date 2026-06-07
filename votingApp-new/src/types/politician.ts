@@ -52,6 +52,7 @@ export type PoliticianApplicationStatus = {
   decisionAt?: string | null;
   slaDueAt?: string | null;
   figureId?: number | null;
+  linkedUserId?: number | null;
 };
 
 export type StoredPoliticianRequest = PoliticianApplicationStatus & {

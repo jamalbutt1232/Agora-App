@@ -9,7 +9,7 @@ from flask_restful import Resource
 
 from logic.app_config import jwt_secret
 from logic.db import DB
-from logic.jwt_auth import politician_token_required
+from logic.jwt_auth import citizen_token_required, politician_token_required
 from logic.politician_email import validate_politician_email
 from logic.politician_service import (
     VALID_TERRITORY_TYPES,
@@ -278,13 +278,16 @@ class PoliticianPaymentCheckout(Resource):
 
     def post(self):
         from logic.jwt_auth import decode_politician_id
-        from logic.politician_stripe import create_politician_checkout_session
+        from logic.politician_stripe import (
+            create_politician_checkout_session,
+            stripe_configured,
+        )
 
         politician_id = decode_politician_id()
         result = create_politician_checkout_session(politician_id)
         if not result.get("ok"):
             err = result.get("error") or "checkout failed"
-            if err == "stripe not configured":
+            if not stripe_configured():
                 return {"error": err, "checkoutUrl": None}, 503
             return {"error": err, "checkoutUrl": None}, 400
         return jsonify(
@@ -293,6 +296,52 @@ class PoliticianPaymentCheckout(Resource):
                 "sessionId": result.get("sessionId"),
             }
         )
+
+
+class CitizenPoliticianApplications(Resource):
+    """GET /user/politician-applications — applications linked to the logged-in citizen."""
+
+    method_decorators = [citizen_token_required]
+
+    def get(self):
+        from logic.jwt_auth import decode_citizen_user_id
+
+        user_id = decode_citizen_user_id()
+        conn = DB.connection.get_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute(
+                "SELECT email FROM users WHERE userID = %(uid)s",
+                {"uid": user_id},
+            )
+            user_row = cursor.fetchone() or {}
+            citizen_email = (user_row.get("email") or "").strip().lower()
+
+            cursor.execute(
+                """
+                SELECT * FROM politicianAccount
+                WHERE linkedUserID = %(uid)s
+                   OR (
+                        linkedUserID IS NULL
+                        AND %(email)s != ''
+                        AND LOWER(email) = %(email)s
+                      )
+                ORDER BY submittedAt DESC, politicianID DESC
+                """,
+                {"uid": user_id, "email": citizen_email},
+            )
+            rows = cursor.fetchall() or []
+        except Exception as exc:
+            conn.close()
+            return {"error": "SQL query fail", "exception": str(exc)}, 500
+
+        conn.close()
+        payload = []
+        for row in rows:
+            item = serialize_politician_row(row)
+            item.pop("internalNotes", None)
+            payload.append(item)
+        return jsonify(payload)
 
 
 class PoliticianPaymentComplete(Resource):
@@ -316,6 +365,7 @@ class PoliticianPaymentComplete(Resource):
 
 
 def register_politician_routes(api) -> None:
+    api.add_resource(CitizenPoliticianApplications, "/user/politician-applications")
     api.add_resource(PoliticianSignup, "/politician/signup")
     api.add_resource(PoliticianLogin, "/politician/login")
     api.add_resource(PoliticianMe, "/politician/me")

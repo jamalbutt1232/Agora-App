@@ -8,7 +8,18 @@ import type {
   PoliticianVerificationStatus,
 } from "@/types/politician";
 import type { PoliticianApplicationDetail } from "@/types/admin";
+import { normalizePaymentStatus } from "@/lib/constants/payment-status";
+import type { PoliticianPaymentStatus } from "@/types/politician";
 import { apiFormPost, apiGet, apiJson } from "./client";
+
+function mapApplication<T extends { paymentStatus?: string | PoliticianPaymentStatus }>(
+  row: T,
+): T & { paymentStatus: PoliticianPaymentStatus } {
+  return {
+    ...row,
+    paymentStatus: normalizePaymentStatus(row.paymentStatus),
+  };
+}
 
 export async function politicianSignup(
   payload: PoliticianSignupPayload,
@@ -34,7 +45,10 @@ export async function fetchPoliticianProfile(
 export async function fetchPoliticianStatus(
   token: string,
 ): Promise<PoliticianApplicationDetail> {
-  return apiGet<PoliticianApplicationDetail>("/politician/status", { token });
+  const detail = await apiGet<PoliticianApplicationDetail>("/politician/status", {
+    token,
+  });
+  return mapApplication(detail);
 }
 
 export async function createPoliticianPaymentSession(
@@ -83,20 +97,22 @@ export async function fetchPoliticianApplications(
     params.set("search", filters.search.trim());
   }
   const qs = params.toString();
-  return apiGet<PoliticianApplication[]>(
+  const rows = await apiGet<PoliticianApplication[]>(
     `/admin/politician-applications${qs ? `?${qs}` : ""}`,
     { token: adminToken },
   );
+  return rows.map(mapApplication);
 }
 
 export async function fetchPoliticianApplicationDetail(
   adminToken: string,
   id: number,
 ): Promise<PoliticianApplicationDetail> {
-  return apiGet<PoliticianApplicationDetail>(
+  const detail = await apiGet<PoliticianApplicationDetail>(
     `/admin/politician-applications/${id}`,
     { token: adminToken },
   );
+  return mapApplication(detail);
 }
 
 export async function submitApplicationDecision(

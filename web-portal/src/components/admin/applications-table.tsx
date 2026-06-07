@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import {
+  paymentStatusLabels,
+  paymentStatusVariants,
+  normalizePaymentStatus,
+} from "@/lib/constants/payment-status";
+import {
   verificationStatusLabels,
   verificationStatusVariants,
 } from "@/lib/constants/verification-status";
@@ -26,12 +31,15 @@ export function ApplicationsTable({ rows }: { rows: PoliticianApplication[] }) {
             <th className="px-4 py-3 font-medium">Role</th>
             <th className="px-4 py-3 font-medium">Territory</th>
             <th className="px-4 py-3 font-medium">Status</th>
+            <th className="px-4 py-3 font-medium">Payment</th>
             <th className="px-4 py-3 font-medium">Submitted</th>
             <th className="px-4 py-3 font-medium" />
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
+          {rows.map((row) => {
+            const payment = normalizePaymentStatus(row.paymentStatus);
+            return (
             <tr key={row.id} className="border-b last:border-0">
               <td className="px-4 py-3">{row.fullName}</td>
               <td className="px-4 py-3 text-muted-foreground">{row.email}</td>
@@ -42,6 +50,11 @@ export function ApplicationsTable({ rows }: { rows: PoliticianApplication[] }) {
               <td className="px-4 py-3">
                 <Badge variant={verificationStatusVariants[row.status]}>
                   {verificationStatusLabels[row.status]}
+                </Badge>
+              </td>
+              <td className="px-4 py-3">
+                <Badge variant={paymentStatusVariants[payment]}>
+                  {paymentStatusLabels[payment]}
                 </Badge>
               </td>
               <td className="px-4 py-3 text-muted-foreground">
@@ -56,7 +69,8 @@ export function ApplicationsTable({ rows }: { rows: PoliticianApplication[] }) {
                 </Link>
               </td>
             </tr>
-          ))}
+          );
+          })}
         </tbody>
       </table>
     </div>

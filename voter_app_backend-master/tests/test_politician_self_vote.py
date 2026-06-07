@@ -315,3 +315,32 @@ def test_politician_signup_links_citizen_when_token_present(
     )
     assert row is not None
     assert int(row["linkedUserID"]) == int(verified_test_user["userID"])
+
+
+def test_citizen_politician_applications_lists_only_linked_user(
+    app, client, politician_tables, verified_test_user, monkeypatch
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    own_email = _politician_email()
+    other_email = _politician_email()
+
+    own_signup = json_post(
+        client,
+        "/politician/signup",
+        _signup_payload(own_email),
+        token=verified_test_user["token"],
+    )
+    assert own_signup.status_code == 200, own_signup.get_json()
+
+    other_signup = json_post(client, "/politician/signup", _signup_payload(other_email))
+    assert other_signup.status_code == 200, other_signup.get_json()
+
+    r = client.get(
+        "/user/politician-applications",
+        headers={"Authorization": f"Bearer {verified_test_user['token']}"},
+    )
+    assert r.status_code == 200, r.get_json()
+    rows = r.get_json()
+    emails = {row["email"] for row in rows}
+    assert own_email in emails
+    assert other_email not in emails

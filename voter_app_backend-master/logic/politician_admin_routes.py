@@ -51,6 +51,7 @@ class AdminPoliticianApplicationsList(Resource):
 
     def get(self):
         status_filter = (request.args.get("status") or "").strip()
+        payment_filter = (request.args.get("paymentStatus") or "").strip().lower()
         search = (request.args.get("search") or "").strip().lower()
 
         conn = DB.connection.get_connection()
@@ -60,6 +61,9 @@ class AdminPoliticianApplicationsList(Resource):
         if status_filter and status_filter != "all":
             query += " AND accountStatus = %(status)s"
             params["status"] = status_filter
+        if payment_filter in ("paid", "unpaid"):
+            query += " AND paymentStatus = %(paymentStatus)s"
+            params["paymentStatus"] = payment_filter
         if search:
             query += (
                 " AND (LOWER(fullName) LIKE %(q)s OR LOWER(email) LIKE %(q)s"

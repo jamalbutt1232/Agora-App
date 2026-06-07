@@ -9,6 +9,39 @@ const KEY_REQUESTS = "agora_politician_requests";
 const KEY_TOKEN = "agora_politician_token";
 const KEY_TOKEN_EMAIL = "agora_politician_token_email";
 
+export type PoliticianRequestOwner = {
+  citizenEmail?: string | null;
+  citizenUserId?: string | null;
+  politicianEmail?: string | null;
+};
+
+export function isOwnPoliticianRequest(
+  request: StoredPoliticianRequest,
+  owner: PoliticianRequestOwner,
+): boolean {
+  const email = request.email?.trim().toLowerCase();
+  const citizenEmail = owner.citizenEmail?.trim().toLowerCase();
+  const politicianEmail = owner.politicianEmail?.trim().toLowerCase();
+
+  if (citizenEmail && email === citizenEmail) return true;
+  if (politicianEmail && email === politicianEmail) return true;
+  if (
+    owner.citizenUserId &&
+    request.linkedUserId != null &&
+    String(request.linkedUserId) === String(owner.citizenUserId)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function filterOwnPoliticianRequests(
+  list: StoredPoliticianRequest[],
+  owner: PoliticianRequestOwner,
+): StoredPoliticianRequest[] {
+  return list.filter((r) => isOwnPoliticianRequest(r, owner));
+}
+
 export async function loadPoliticianRequests(): Promise<StoredPoliticianRequest[]> {
   try {
     const raw = await AsyncStorage.getItem(KEY_REQUESTS);
@@ -28,6 +61,7 @@ export async function savePoliticianRequests(
 
 export async function upsertPoliticianRequest(
   request: StoredPoliticianRequest,
+  owner?: PoliticianRequestOwner,
 ): Promise<StoredPoliticianRequest[]> {
   const list = await loadPoliticianRequests();
   const idx = list.findIndex((r) => r.id === request.id || r.email === request.email);
@@ -36,8 +70,9 @@ export async function upsertPoliticianRequest(
   } else {
     list.unshift(request);
   }
-  await savePoliticianRequests(list);
-  return list;
+  const kept = owner ? filterOwnPoliticianRequests(list, owner) : list;
+  await savePoliticianRequests(kept);
+  return kept;
 }
 
 export function applicationToStored(
@@ -58,6 +93,7 @@ export function applicationToStored(
     decisionAt: app.decisionAt ?? null,
     slaDueAt: app.slaDueAt ?? null,
     figureId: app.figureId ?? null,
+    linkedUserId: app.linkedUserId ?? null,
   };
 }
 
