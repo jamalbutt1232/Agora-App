@@ -8,6 +8,7 @@ export const routes = {
   politician: {
     dashboard: "/politician/dashboard",
     payment: "/politician/payment",
+    paymentSuccess: "/politician/payment/success",
     verificationStatus: "/politician/verification-status",
   },
   admin: {

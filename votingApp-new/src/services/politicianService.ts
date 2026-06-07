@@ -25,6 +25,7 @@ const publicClient = axios.create({
 
 export async function politicianSignup(
   payload: PoliticianSignupPayload,
+  citizenToken?: string | null,
 ): Promise<PoliticianSignupResult> {
   const { data, status } = await publicClient.post<unknown>(
     apiRoutes.politician.signup,
@@ -43,7 +44,12 @@ export async function politicianSignup(
         ? { pictureUrl: payload.pictureUrl.trim() }
         : {}),
     },
-    { validateStatus: () => true },
+    {
+      validateStatus: () => true,
+      headers: citizenToken
+        ? { Authorization: `Bearer ${citizenToken}` }
+        : undefined,
+    },
   );
   if (status < 200 || status >= 300) {
     throw parseApiError(data, status);

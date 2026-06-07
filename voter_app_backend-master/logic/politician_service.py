@@ -26,6 +26,78 @@ CITIZEN_VISIBLE_FIGURE_SQL = (
 )
 
 
+SELF_VOTE_ERROR = "You cannot vote on your own public profile."
+
+
+def citizen_owns_verified_public_figure(
+    cursor,
+    user_id: int,
+    figure_id: int,
+) -> bool:
+    """True when a verified politician's public figure belongs to this citizen."""
+    cursor.execute(
+        """
+        SELECT 1 AS ok
+        FROM publicFigure pf
+        INNER JOIN politicianAccount pa ON pa.politicianID = pf.politicianID
+        INNER JOIN users u ON u.userID = %(uid)s
+        WHERE pf.figureID = %(fid)s
+          AND pa.accountStatus = 'verified'
+          AND (
+            pa.linkedUserID = %(uid)s
+            OR (
+              pa.linkedUserID IS NULL
+              AND LOWER(TRIM(pa.email)) = LOWER(TRIM(u.email))
+            )
+          )
+        LIMIT 1
+        """,
+        {"uid": int(user_id), "fid": int(figure_id)},
+    )
+    return cursor.fetchone() is not None
+
+
+def own_figure_ids_for_user(
+    cursor,
+    user_id: int,
+    figure_ids: list[int],
+) -> set[int]:
+    if not user_id or not figure_ids:
+        return set()
+    unique_ids = sorted({int(fid) for fid in figure_ids})
+    placeholders = ", ".join(["%s"] * len(unique_ids))
+    cursor.execute(
+        f"""
+        SELECT pf.figureID
+        FROM publicFigure pf
+        INNER JOIN politicianAccount pa ON pa.politicianID = pf.politicianID
+        INNER JOIN users u ON u.userID = %s
+        WHERE pf.figureID IN ({placeholders})
+          AND pa.accountStatus = 'verified'
+          AND (
+            pa.linkedUserID = %s
+            OR (
+              pa.linkedUserID IS NULL
+              AND LOWER(TRIM(pa.email)) = LOWER(TRIM(u.email))
+            )
+          )
+        """,
+        [int(user_id), *unique_ids, int(user_id)],
+    )
+    rows = cursor.fetchall() or []
+    return {int(row["figureID"]) for row in rows if row.get("figureID") is not None}
+
+
+def resolve_linked_citizen_user_id_from_request() -> int | None:
+    """Optional citizen JWT on politician signup links the application."""
+    try:
+        from logic.jwt_auth import decode_citizen_user_id
+
+        return decode_citizen_user_id()
+    except Exception:
+        return None
+
+
 def add_working_days(start: datetime, days: int) -> datetime:
     current = start
     added = 0
@@ -89,6 +161,7 @@ def serialize_politician_row(row: dict[str, Any]) -> dict[str, Any]:
         "internalNotes": row.get("internalNotes"),
         "paymentReference": row.get("stripeCheckoutSessionID") or row.get("stripePaymentIntentID"),
         "figureId": int(row["figureID"]) if row.get("figureID") else None,
+        "linkedUserId": int(row["linkedUserID"]) if row.get("linkedUserID") else None,
         "slaDueAt": sla_due.isoformat() if isinstance(sla_due, datetime) else sla_due,
         "slaOverdue": sla_overdue,
     }

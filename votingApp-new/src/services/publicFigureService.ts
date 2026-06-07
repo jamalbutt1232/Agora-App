@@ -50,6 +50,7 @@ export type PublicFigureListRow = {
   isLiked?: boolean;
   isDisliked?: boolean;
   isVerified?: boolean | number | null;
+  isOwnProfile?: boolean | number | null;
   [key: string]: unknown;
 };
 

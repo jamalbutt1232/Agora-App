@@ -12,6 +12,7 @@ from logic.request_payload import merged_payload
 
 from logic.sql_errors import sql_error_response
 from logic.politician_service import CITIZEN_VISIBLE_FIGURE_SQL
+from logic.politician_service import own_figure_ids_for_user
 from logic.vote_limits import golden_vote_used
 
 
@@ -53,7 +54,19 @@ def _normalize_bit(value):
 
 
 
-def _annotate_like_flags(rows, golden_vote_used_flag=False):
+def _annotate_like_flags(rows, golden_vote_used_flag=False, viewer_user_id=None):
+    own_ids: set[int] = set()
+    if viewer_user_id and rows:
+        conn = DB.connection.get_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            own_ids = own_figure_ids_for_user(
+                cursor,
+                int(viewer_user_id),
+                [int(row["figureID"]) for row in rows if row.get("figureID") is not None],
+            )
+        finally:
+            conn.close()
 
     for idx, row in enumerate(rows):
 
@@ -81,6 +94,11 @@ def _annotate_like_flags(rows, golden_vote_used_flag=False):
 
         rows[idx]["isVerified"] = _normalize_bit(row.get("isVerified")) == 1
 
+        figure_id = row.get("figureID")
+        rows[idx]["isOwnProfile"] = (
+            int(figure_id) in own_ids if figure_id is not None else False
+        )
+
     return rows
 
 
@@ -106,6 +124,13 @@ class getPublicFigure(Resource):
         if not userID:
 
             return {"error": "empty post variables"}, 400
+
+        try:
+            token_user_id = decode_citizen_user_id()
+            if int(token_user_id) != int(userID):
+                return {"error": "user mismatch"}, 403
+        except ValueError:
+            return {"message": "Token is invalid"}, 403
 
         query = (
             """
@@ -145,7 +170,7 @@ class getPublicFigure(Resource):
 
         conn.close()
 
-        return _annotate_like_flags(ret, used_golden), 200
+        return _annotate_like_flags(ret, used_golden, int(userID)), 200
 
 
 
@@ -215,7 +240,7 @@ class getPublicFigureDetail(Resource):
 
         conn.close()
 
-        return _annotate_like_flags(results, used_golden)
+        return _annotate_like_flags(results, used_golden, userID)
 
 
 
@@ -279,7 +304,7 @@ class getVotedThisWeekPublicFigure(Resource):
 
         conn.close()
 
-        return _annotate_like_flags(ret, used_golden), 200
+        return _annotate_like_flags(ret, used_golden, int(userID)), 200
 
 
 

@@ -84,6 +84,7 @@ function statusMessageKey(
 export function PoliticianRequestScreen() {
   const { t } = useTranslation();
   const citizenEmail = useAuthStore((s) => s.session?.email?.trim().toLowerCase());
+  const citizenToken = useAuthStore((s) => s.session?.token);
 
   const [requests, setRequests] = useState<StoredPoliticianRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -228,7 +229,7 @@ export function PoliticianRequestScreen() {
         });
       }
 
-      const result = await politicianSignup({ ...payload, pictureUrl });
+      const result = await politicianSignup({ ...payload, pictureUrl }, citizenToken);
       const login = await politicianLogin(email.trim(), password);
       await savePoliticianToken(login.token, login.email);
       let stored: StoredPoliticianRequest = {

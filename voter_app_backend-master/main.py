@@ -99,11 +99,26 @@ class webhook(Resource):
             return {'error': 'empty post  variables'}, 400
         
         if event['type'] == 'checkout.session.completed':
-            print("calling worker to handle session complete")
-            
-            from logic.webhookFunctions import checkoutSessionCompleted 
+            session_obj = event['data']['object']
+            session_id = session_obj['id']
+            metadata = session_obj.get('metadata') or {}
+            print("calling worker to handle session complete", session_id)
+
             with app.app_context():
-                job = q.enqueue_call(func=checkoutSessionCompleted, args=(event['data']['object']['id'],) ) 
+                if metadata.get('payment_type') == 'politician_registration':
+                    from logic.politician_stripe import politician_checkout_completed
+
+                    q.enqueue_call(
+                        func=politician_checkout_completed,
+                        args=(session_id,),
+                    )
+                else:
+                    from logic.webhookFunctions import checkoutSessionCompleted
+
+                    q.enqueue_call(
+                        func=checkoutSessionCompleted,
+                        args=(session_id,),
+                    ) 
        
 
         return 200

@@ -300,6 +300,13 @@ class AdminMarkPaidApplication(Resource):
     method_decorators = [admin_token_required]
 
     def post(self, application_id: int):
+        from logic.app_config import allow_admin_mark_paid
+
+        if not allow_admin_mark_paid():
+            return {
+                "error": "manual mark-paid is disabled in this environment",
+            }, 403
+
         admin_id = decode_admin_id()
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)

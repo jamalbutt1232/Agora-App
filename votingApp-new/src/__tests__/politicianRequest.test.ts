@@ -4,7 +4,7 @@ import {
   politicianFormHasErrors,
   validatePoliticianSignup,
 } from "../utils/politicianValidation";
-import { publicFigureIsVerified } from "../components/politician/PoliticianBadges";
+import { publicFigureIsOwnProfile, publicFigureIsVerified } from "../components/politician/PoliticianBadges";
 
 describe("validatePoliticianSignup", () => {
   const valid = {
@@ -50,6 +50,18 @@ describe("publicFigureIsVerified", () => {
     expect(publicFigureIsVerified({})).toBe(false);
     expect(publicFigureIsVerified({ isVerified: 0 })).toBe(false);
     expect(publicFigureIsVerified({ isVerified: false })).toBe(false);
+  });
+});
+
+describe("publicFigureIsOwnProfile", () => {
+  it("returns true when isOwnProfile is set", () => {
+    expect(publicFigureIsOwnProfile({ isOwnProfile: 1 })).toBe(true);
+    expect(publicFigureIsOwnProfile({ isOwnProfile: true })).toBe(true);
+  });
+
+  it("returns false otherwise", () => {
+    expect(publicFigureIsOwnProfile({})).toBe(false);
+    expect(publicFigureIsOwnProfile({ isOwnProfile: 0 })).toBe(false);
   });
 });
 

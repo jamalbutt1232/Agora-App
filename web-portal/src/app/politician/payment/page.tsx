@@ -63,8 +63,8 @@ export default function PoliticianPaymentPage() {
             {loading ? "Redirecting…" : "Pay with Stripe"}
           </Button>
           <p className="text-xs text-muted-foreground">
-            Payment is not processed yet — Stripe Checkout will be added in a later milestone.
-            Ask an admin to mark your application paid for testing, or use the admin mark-paid action.
+            You will be redirected to Stripe&apos;s secure checkout page. After payment,
+            return here via the success link to continue verification.
           </p>
         </CardContent>
       </Card>

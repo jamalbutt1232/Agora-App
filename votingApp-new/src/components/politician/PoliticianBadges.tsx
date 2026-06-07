@@ -77,3 +77,10 @@ export function publicFigureIsVerified(row: {
   const v = row.isVerified;
   return v === true || v === 1 || v === "1";
 }
+
+export function publicFigureIsOwnProfile(row: {
+  isOwnProfile?: boolean | number | null;
+}): boolean {
+  const v = row.isOwnProfile;
+  return v === true || v === 1 || v === "1";
+}

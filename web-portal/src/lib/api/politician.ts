@@ -37,16 +37,36 @@ export async function fetchPoliticianStatus(
   return apiGet<PoliticianApplicationDetail>("/politician/status", { token });
 }
 
-/** TODO(Stripe): real Checkout Session — backend returns 501 until wired. */
 export async function createPoliticianPaymentSession(
   token: string,
-): Promise<{ checkoutUrl: string | null; error?: string; todo?: string }> {
+): Promise<{
+  checkoutUrl: string | null;
+  sessionId?: string;
+  error?: string;
+}> {
   try {
     return await apiJson("/politician/payment/checkout", { token });
   } catch (e) {
     return {
       checkoutUrl: null,
       error: e instanceof Error ? e.message : "Payment unavailable",
+    };
+  }
+}
+
+export async function completePoliticianPayment(
+  token: string,
+  sessionId: string,
+): Promise<{ ok: boolean; status?: string; error?: string }> {
+  try {
+    return await apiGet<{ ok: boolean; status?: string; error?: string }>(
+      `/politician/payment/complete?session_id=${encodeURIComponent(sessionId)}`,
+      { token },
+    );
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Payment confirmation failed",
     };
   }
 }

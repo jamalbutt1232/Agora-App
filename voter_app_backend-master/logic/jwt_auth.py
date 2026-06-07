@@ -56,6 +56,25 @@ def decode_citizen_user_id(auth_token: str | None = None) -> int:
     return int(data["userID"])
 
 
+def citizen_token_required(f):
+    """Citizen JWT only — rejects admin and politician tokens."""
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        auth_token = bearer_token_from_request()
+        if not auth_token:
+            return {"message": "Token is missing"}, 403
+        try:
+            decode_citizen_user_id(auth_token)
+        except ValueError:
+            return {"message": "Token is invalid"}, 403
+        except Exception:
+            return {"message": "Token is invalid"}, 403
+        return f(*args, **kwargs)
+
+    return decorated
+
+
 def token_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):

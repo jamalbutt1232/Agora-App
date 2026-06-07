@@ -2,7 +2,11 @@
 from flask_restful import Resource
 
 from logic.db import DB
-from logic.jwt_auth import decode_citizen_user_id, token_required
+from logic.jwt_auth import citizen_token_required, decode_citizen_user_id, token_required
+from logic.politician_service import (
+    SELF_VOTE_ERROR,
+    citizen_owns_verified_public_figure,
+)
 from logic.procedure_call import call_procedure_out_stat
 from logic.request_payload import merged_payload
 from logic.sql_errors import sql_error_response
@@ -25,7 +29,7 @@ def _normalize_bit(value):
 
 
 class voteOnPublicFigure(Resource):
-    method_decorators = [token_required]
+    method_decorators = [citizen_token_required]
 
     def post(self):
         try:
@@ -55,8 +59,10 @@ class voteOnPublicFigure(Resource):
             token_user_id = decode_citizen_user_id()
             if token_user_id != userID:
                 return {"error": "user mismatch"}, 403
-        except ValueError as e:
-            return {"error": "invalid post variables", "exception": str(e)}, 400
+        except ValueError as exc:
+            if "not a citizen token" in str(exc).lower():
+                return {"message": "Token is invalid"}, 403
+            return {"error": "invalid post variables", "exception": str(exc)}, 400
 
         if vote not in [0, 1]:
             return {"error": "invalid vote value"}, 400
@@ -67,6 +73,10 @@ class voteOnPublicFigure(Resource):
         cursor = conn.cursor(dictionary=True)
 
         try:
+            if citizen_owns_verified_public_figure(cursor, userID, pfID):
+                conn.close()
+                return {"error": SELF_VOTE_ERROR}, 403
+
             cursor.execute(
                 """
                 SELECT 1 AS ok FROM publicFigureVotes

@@ -212,6 +212,7 @@ create table politicianAccount (
     territoryCityID int,
     officialSourceUrl nvarchar(500),
     picture nvarchar(500),
+    linkedUserID int,
     accountStatus varchar(32) not null default 'payment_pending',
     paymentStatus varchar(32) not null default 'unpaid',
     stripeCustomerID varchar(255),
@@ -226,10 +227,12 @@ create table politicianAccount (
     createdAt timestamp default current_timestamp,
     updatedAt timestamp default current_timestamp on update current_timestamp,
     unique key uq_politician_email (email),
+    unique key uq_politician_checkout_session (stripeCheckoutSessionID),
     key idx_politician_status (accountStatus),
     key idx_politician_payment (paymentStatus),
     foreign key (territoryCityID) references city(cityID) on update cascade on delete set null,
     foreign key (figureID) references publicFigure(figureID) on update cascade on delete set null,
+    foreign key (linkedUserID) references users(userID) on update cascade on delete set null,
     foreign key (decidedByAdminID) references admins(adminID) on update cascade on delete set null
 );
 

@@ -15,6 +15,7 @@ import {
 
 import { AvatarImage } from "../../components/common/AvatarImage";
 import {
+  publicFigureIsOwnProfile,
   publicFigureIsVerified,
   VerifiedCheckBadge,
 } from "../../components/politician/PoliticianBadges";
@@ -131,6 +132,7 @@ export function PublicFigureDetailScreen() {
     voteRow?.picture ?? detailQ.data?.[0]?.picture ?? listRow?.picture ?? null;
 
   const isVerified = publicFigureIsVerified(voteRow ?? listRow ?? {});
+  const isOwnProfile = publicFigureIsOwnProfile(voteRow ?? listRow ?? {});
 
   const votesQ = useQuery({
     queryKey: ["pfVotes", figureId],
@@ -174,6 +176,10 @@ export function PublicFigureDetailScreen() {
     },
     onError: (e: Error) => {
       const msg = e.message.toLowerCase();
+      if (msg.includes("cannot vote on your own public profile")) {
+        appAlert(t("common.errorTitle"), t("figureDetail.selfVoteBlocked"));
+        return;
+      }
       if (msg.includes("golden vote already")) {
         appAlert(t("common.errorTitle"), e.message);
         return;
@@ -288,6 +294,22 @@ export function PublicFigureDetailScreen() {
       {/* Vote actions */}
       <View className="mb-4 overflow-hidden" style={APP_CARD_SHELL}>
         <CardSectionHeader title={t("figureDetail.voteSectionTitle")} />
+        {isOwnProfile ? (
+          <View className="px-3 py-4">
+            <View
+              className="rounded-[10px] px-3 py-3"
+              style={{ backgroundColor: APP_SURFACE_LAVENDER }}
+            >
+              <Text
+                className="text-center text-sm leading-5"
+                style={{ color: APP_INK_MUTED }}
+              >
+                {t("figureDetail.selfVoteBlocked")}
+              </Text>
+            </View>
+          </View>
+        ) : (
+        <>
         <View className="gap-2.5 px-3 py-3">
           <Pressable
             onPress={() => castVote(1, 0)}
@@ -371,6 +393,8 @@ export function PublicFigureDetailScreen() {
             <ActivityIndicator color={APP_PRIMARY} />
           </View>
         ) : null}
+        </>
+        )}
       </View>
 
       {chartsLoading ? (

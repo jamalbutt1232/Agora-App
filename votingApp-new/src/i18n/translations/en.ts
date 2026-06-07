@@ -173,6 +173,7 @@ export default {
     voteUpdatedTitle: "Vote updated",
     votesRemaining: "Votes remaining today: {{count}}",
     changeVoteHint: "Tap another option to change your vote.",
+    selfVoteBlocked: "You cannot vote on your own public profile.",
     goldenUnavailableHint: "Golden vote is active on another public figure. Change that vote first.",
     goldenVotesCount: "{{count}} golden votes (shown separately from likes/dislikes)",
     approvalIndexTitle: "Live approval index",

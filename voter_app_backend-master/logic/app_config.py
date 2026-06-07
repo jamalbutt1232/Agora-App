@@ -40,6 +40,25 @@ def stripe_publishable_key() -> str:
     return _env("STRIPE_PUBLISHABLE_KEY", "")
 
 
+def stripe_politician_fee_amount() -> int:
+    """Participation fee in smallest currency unit (default €50.00 = 5000 cents)."""
+    return int(_env("STRIPE_POLITICIAN_FEE_AMOUNT", "5000"))
+
+
+def stripe_politician_fee_currency() -> str:
+    return _env("STRIPE_POLITICIAN_FEE_CURRENCY", "eur").lower()
+
+
+def web_portal_base_url() -> str:
+    return _env("WEB_PORTAL_BASE_URL", "http://localhost:3000").rstrip("/")
+
+
+def allow_admin_mark_paid() -> bool:
+    """Dev bypass for manual mark-paid; disable in production (`ALLOW_ADMIN_MARK_PAID=false`)."""
+    raw = _env("ALLOW_ADMIN_MARK_PAID", "true").lower()
+    return raw in ("1", "true", "yes", "on")
+
+
 def aws_access_key_id() -> str:
     return _env("AWS_ACCESS_KEY_ID", "")
 

@@ -17,6 +17,7 @@ from logic.politician_service import (
     politician_session_payload,
     record_status_history,
     resolve_territory_city_id,
+    resolve_linked_citizen_user_id_from_request,
     serialize_politician_row,
 )
 from logic.r2_uploads import request_public_api_base_url
@@ -119,6 +120,8 @@ class PoliticianSignup(Resource):
                 return pic_err
             picture_url = stored
 
+        linked_user_id = resolve_linked_citizen_user_id_from_request()
+
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
@@ -135,11 +138,11 @@ class PoliticianSignup(Resource):
                 INSERT INTO politicianAccount (
                     fullName, email, passwordHash, role, organization,
                     territoryType, territoryLabel, territoryCityID, officialSourceUrl,
-                    picture, accountStatus, paymentStatus, submittedAt
+                    picture, linkedUserID, accountStatus, paymentStatus, submittedAt
                 ) VALUES (
                     %(fullName)s, %(email)s, %(passwordHash)s, %(role)s, %(organization)s,
                     %(territoryType)s, %(territoryLabel)s, %(cityID)s, %(officialSourceUrl)s,
-                    %(picture)s, 'payment_pending', 'unpaid', %(submittedAt)s
+                    %(picture)s, %(linkedUserID)s, 'payment_pending', 'unpaid', %(submittedAt)s
                 )
                 """,
                 {
@@ -153,6 +156,7 @@ class PoliticianSignup(Resource):
                     "cityID": city_id,
                     "officialSourceUrl": official_source,
                     "picture": picture_url,
+                    "linkedUserID": linked_user_id,
                     "submittedAt": now,
                 },
             )
@@ -267,21 +271,48 @@ def fetch_status_history_safe(cursor, politician_id: int) -> list:
     return fetch_status_history(cursor, politician_id)
 
 
-class PoliticianPaymentPlaceholder(Resource):
-    """
-    POST /politician/payment/checkout
-    TODO(Stripe): create Checkout Session and return checkoutUrl.
-    """
+class PoliticianPaymentCheckout(Resource):
+    """POST /politician/payment/checkout — Stripe Hosted Checkout for participation fee."""
 
     method_decorators = [politician_token_required]
 
     def post(self):
-        # Stripe integration point — do not add secret keys here.
-        return {
-            "error": "Stripe checkout not configured",
-            "todo": "Implement POST /politician/payment/checkout with Stripe Checkout Session",
-            "checkoutUrl": None,
-        }, 501
+        from logic.jwt_auth import decode_politician_id
+        from logic.politician_stripe import create_politician_checkout_session
+
+        politician_id = decode_politician_id()
+        result = create_politician_checkout_session(politician_id)
+        if not result.get("ok"):
+            err = result.get("error") or "checkout failed"
+            if err == "stripe not configured":
+                return {"error": err, "checkoutUrl": None}, 503
+            return {"error": err, "checkoutUrl": None}, 400
+        return jsonify(
+            {
+                "checkoutUrl": result.get("checkoutUrl"),
+                "sessionId": result.get("sessionId"),
+            }
+        )
+
+
+class PoliticianPaymentComplete(Resource):
+    """GET /politician/payment/complete?session_id=cs_... — confirm payment after redirect."""
+
+    method_decorators = [politician_token_required]
+
+    def get(self):
+        from logic.jwt_auth import decode_politician_id
+        from logic.politician_stripe import complete_politician_checkout_session
+
+        session_id = (request.args.get("session_id") or "").strip()
+        if not session_id:
+            return {"error": "session_id required"}, 400
+
+        politician_id = decode_politician_id()
+        result = complete_politician_checkout_session(politician_id, session_id)
+        if not result.get("ok"):
+            return {"error": result.get("error") or "payment verification failed"}, 400
+        return jsonify({"ok": True, "status": result.get("status", "pending_verification")})
 
 
 def register_politician_routes(api) -> None:
@@ -289,4 +320,5 @@ def register_politician_routes(api) -> None:
     api.add_resource(PoliticianLogin, "/politician/login")
     api.add_resource(PoliticianMe, "/politician/me")
     api.add_resource(PoliticianStatus, "/politician/status")
-    api.add_resource(PoliticianPaymentPlaceholder, "/politician/payment/checkout")
+    api.add_resource(PoliticianPaymentCheckout, "/politician/payment/checkout")
+    api.add_resource(PoliticianPaymentComplete, "/politician/payment/complete")

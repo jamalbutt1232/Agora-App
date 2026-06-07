@@ -177,6 +177,7 @@ export default {
     voteUpdatedTitle: "Voto aggiornato",
     votesRemaining: "Preferenze rimaste oggi: {{count}}",
     changeVoteHint: "Tocca un'altra opzione per modificare il voto.",
+    selfVoteBlocked: "Non puoi votare il tuo profilo pubblico.",
     goldenUnavailableHint: "Il voto d'oro è attivo su un altro personaggio. Modifica prima quel voto.",
     goldenVotesCount: "{{count}} voti d'oro (separati da mi piace/non mi piace)",
     approvalIndexTitle: "Indice di gradimento (live)",
