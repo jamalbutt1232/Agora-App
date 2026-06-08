@@ -373,7 +373,9 @@ export default {
     changePhoto: "Cambia foto profilo",
     photoHint: "Facoltativa. Visibile nell'elenco Politici dopo l'approvazione.",
     listTitle: "Le tue richieste",
-    empty: "Nessuna richiesta su questo dispositivo.",
+    empty: "Non hai ancora inviato una richiesta di registrazione politico.",
+    loginRequired:
+      "Accedi per inviare e visualizzare le tue richieste di registrazione politico.",
     submitted: "Inviata",
     yours: "La tua richiesta",
     successTitle: "Richiesta inviata",

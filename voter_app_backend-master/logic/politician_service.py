@@ -34,22 +34,15 @@ def citizen_owns_verified_public_figure(
     user_id: int,
     figure_id: int,
 ) -> bool:
-    """True when a verified politician's public figure belongs to this citizen."""
+    """True when the voter owns this verified politician public figure."""
     cursor.execute(
         """
         SELECT 1 AS ok
         FROM publicFigure pf
         INNER JOIN politicianAccount pa ON pa.politicianID = pf.politicianID
-        INNER JOIN users u ON u.userID = %(uid)s
         WHERE pf.figureID = %(fid)s
           AND pa.accountStatus = 'verified'
-          AND (
-            pa.linkedUserID = %(uid)s
-            OR (
-              pa.linkedUserID IS NULL
-              AND LOWER(TRIM(pa.email)) = LOWER(TRIM(u.email))
-            )
-          )
+          AND pa.linkedUserID = %(uid)s
         LIMIT 1
         """,
         {"uid": int(user_id), "fid": int(figure_id)},
@@ -71,18 +64,11 @@ def own_figure_ids_for_user(
         SELECT pf.figureID
         FROM publicFigure pf
         INNER JOIN politicianAccount pa ON pa.politicianID = pf.politicianID
-        INNER JOIN users u ON u.userID = %s
         WHERE pf.figureID IN ({placeholders})
           AND pa.accountStatus = 'verified'
-          AND (
-            pa.linkedUserID = %s
-            OR (
-              pa.linkedUserID IS NULL
-              AND LOWER(TRIM(pa.email)) = LOWER(TRIM(u.email))
-            )
-          )
+          AND pa.linkedUserID = %s
         """,
-        [int(user_id), *unique_ids, int(user_id)],
+        [*unique_ids, int(user_id)],
     )
     rows = cursor.fetchall() or []
     return {int(row["figureID"]) for row in rows if row.get("figureID") is not None}
@@ -90,12 +76,39 @@ def own_figure_ids_for_user(
 
 def resolve_linked_citizen_user_id_from_request() -> int | None:
     """Optional citizen JWT on politician signup links the application."""
-    try:
-        from logic.jwt_auth import decode_citizen_user_id
+    from logic.jwt_auth import bearer_token_from_request, decode_citizen_user_id
 
-        return decode_citizen_user_id()
+    token = bearer_token_from_request()
+    if not token:
+        return None
+    try:
+        return decode_citizen_user_id(token)
     except Exception:
         return None
+
+
+def link_politician_account_to_citizen_by_email(cursor, politician_id: int, email: str) -> None:
+    """Backfill linkedUserID when a legacy application shares a unique citizen email."""
+    cursor.execute(
+        """
+        SELECT userID FROM users
+        WHERE LOWER(email) = LOWER(%(email)s)
+        LIMIT 1
+        """,
+        {"email": (email or "").strip()},
+    )
+    user_row = cursor.fetchone()
+    if not user_row:
+        return
+    cursor.execute(
+        """
+        UPDATE politicianAccount
+        SET linkedUserID = %(uid)s
+        WHERE politicianID = %(pid)s
+          AND linkedUserID IS NULL
+        """,
+        {"uid": int(user_row["userID"]), "pid": int(politician_id)},
+    )
 
 
 def add_working_days(start: datetime, days: int) -> datetime:
@@ -225,18 +238,56 @@ def fetch_status_history(cursor, politician_id: int) -> list[dict[str, Any]]:
     return history
 
 
-def email_exists_anywhere(cursor, email: str) -> bool:
+def validate_politician_signup_email(
+    cursor,
+    email: str,
+    linked_user_id: int | None,
+) -> tuple[bool, str | None]:
+    """
+    Politician signup email rules:
+    - Always block duplicate politicianAccount emails.
+    - With citizen JWT: allow the logged-in citizen's own users.email.
+    - Without citizen JWT (web): block any email already in users.
+    - Block citizen email that belongs to a different user.
+    """
+    normalized = (email or "").strip().lower()
+    if not normalized:
+        return False, "invalid email"
+
     cursor.execute(
-        "SELECT 1 FROM politicianAccount WHERE LOWER(email) = LOWER(%(email)s) LIMIT 1",
-        {"email": email},
+        """
+        SELECT politicianID FROM politicianAccount
+        WHERE LOWER(email) = LOWER(%(email)s) LIMIT 1
+        """,
+        {"email": normalized},
     )
     if cursor.fetchone():
-        return True
+        return False, "email already registered"
+
     cursor.execute(
-        "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%(email)s) LIMIT 1",
-        {"email": email},
+        """
+        SELECT userID FROM users
+        WHERE LOWER(email) = LOWER(%(email)s) LIMIT 1
+        """,
+        {"email": normalized},
     )
-    return cursor.fetchone() is not None
+    user_row = cursor.fetchone()
+    if not user_row:
+        return True, None
+
+    if linked_user_id is None:
+        return False, "email already registered"
+
+    if int(user_row["userID"]) != int(linked_user_id):
+        return False, "email already registered"
+
+    return True, None
+
+
+def email_exists_anywhere(cursor, email: str) -> bool:
+    """Deprecated — prefer validate_politician_signup_email."""
+    ok, _ = validate_politician_signup_email(cursor, email, linked_user_id=None)
+    return not ok
 
 
 def resolve_territory_city_id(cursor, territory_type: str, territory_label: str) -> int | None:

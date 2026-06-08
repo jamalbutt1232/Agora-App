@@ -9,16 +9,19 @@ from flask_restful import Resource
 
 from logic.app_config import jwt_secret
 from logic.db import DB
-from logic.jwt_auth import citizen_token_required, politician_token_required
+from logic.jwt_auth import (
+    citizen_token_required,
+    politician_token_required,
+)
 from logic.politician_email import validate_politician_email
 from logic.politician_service import (
     VALID_TERRITORY_TYPES,
-    email_exists_anywhere,
     politician_session_payload,
     record_status_history,
     resolve_territory_city_id,
     resolve_linked_citizen_user_id_from_request,
     serialize_politician_row,
+    validate_politician_signup_email,
 )
 from logic.r2_uploads import request_public_api_base_url
 from logic.user_profile import _picture_url_from_payload
@@ -125,9 +128,12 @@ class PoliticianSignup(Resource):
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            if email_exists_anywhere(cursor, email):
+            ok, email_err = validate_politician_signup_email(
+                cursor, email, linked_user_id
+            )
+            if not ok:
                 conn.close()
-                return {"error": "email already registered"}, 409
+                return {"error": email_err or "email already registered"}, 409
 
             city_id = resolve_territory_city_id(cursor, territory_type, territory_label)
             password_hash = _hash_password(password)
@@ -310,25 +316,14 @@ class CitizenPoliticianApplications(Resource):
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute(
-                "SELECT email FROM users WHERE userID = %(uid)s",
-                {"uid": user_id},
-            )
-            user_row = cursor.fetchone() or {}
-            citizen_email = (user_row.get("email") or "").strip().lower()
-
+            # Only rows explicitly linked to this citizen — never other users' forms.
             cursor.execute(
                 """
                 SELECT * FROM politicianAccount
                 WHERE linkedUserID = %(uid)s
-                   OR (
-                        linkedUserID IS NULL
-                        AND %(email)s != ''
-                        AND LOWER(email) = %(email)s
-                      )
                 ORDER BY submittedAt DESC, politicianID DESC
                 """,
-                {"uid": user_id, "email": citizen_email},
+                {"uid": user_id},
             )
             rows = cursor.fetchall() or []
         except Exception as exc:

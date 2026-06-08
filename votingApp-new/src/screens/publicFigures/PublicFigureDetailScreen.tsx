@@ -32,6 +32,7 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER} from "../../constants/appTheme";
 import { usePublicFiguresQuery } from "../../hooks/usePublicFigures";
+import { useAuthStore } from "../../store/authStore";
 import type { HomeStackParamList } from "../../navigation/types";
 import {
   fetchLikesDislikesRanking,
@@ -102,6 +103,7 @@ export function PublicFigureDetailScreen() {
   const { figureId, name, designation } = params;
   const displayName = name?.trim() || t("figureDetail.headerFallback");
   const qc = useQueryClient();
+  const citizenUserId = useAuthStore((s) => s.session?.userId ?? "");
   const figuresQ = usePublicFiguresQuery();
   const listRow = useMemo(
     () => figuresQ.data?.find((f) => f.figureID === figureId),
@@ -114,7 +116,7 @@ export function PublicFigureDetailScreen() {
   );
 
   const detailQ = useQuery({
-    queryKey: ["publicFigure", figureId],
+    queryKey: ["publicFigure", figureId, citizenUserId],
     queryFn: () => fetchPublicFigureDetail(figureId),
     staleTime: 60_000,
   });
@@ -132,7 +134,7 @@ export function PublicFigureDetailScreen() {
     voteRow?.picture ?? detailQ.data?.[0]?.picture ?? listRow?.picture ?? null;
 
   const isVerified = publicFigureIsVerified(voteRow ?? listRow ?? {});
-  const isOwnProfile = publicFigureIsOwnProfile(voteRow ?? listRow ?? {});
+  const isOwnProfile = publicFigureIsOwnProfile(detailQ.data?.[0] ?? {});
 
   const votesQ = useQuery({
     queryKey: ["pfVotes", figureId],

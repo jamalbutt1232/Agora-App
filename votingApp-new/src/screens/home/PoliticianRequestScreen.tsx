@@ -120,41 +120,49 @@ export function PoliticianRequestScreen() {
     [t],
   );
 
-  const requestOwner = useCallback(async (): Promise<PoliticianRequestOwner> => {
-    const politicianToken = await loadPoliticianToken();
-    return {
-      citizenEmail,
-      citizenUserId,
-      politicianEmail: politicianToken?.email,
-    };
-  }, [citizenEmail, citizenUserId]);
+  const requestOwner = useCallback(
+    async (): Promise<PoliticianRequestOwner> => {
+      if (!citizenUserId) return { citizenUserId: null };
+      const politicianToken = await loadPoliticianToken(citizenUserId);
+      return {
+        citizenUserId,
+        politicianEmail: politicianToken?.email,
+      };
+    },
+    [citizenUserId],
+  );
 
   const loadList = useCallback(async () => {
     setError(null);
     try {
+      if (!citizenUserId || !citizenToken) {
+        setRequests([]);
+        return;
+      }
+
       const owner = await requestOwner();
       let list: StoredPoliticianRequest[] = [];
 
-      if (citizenToken) {
-        try {
-          const remote = await fetchMyPoliticianApplications();
-          list = remote.map((app) => ({
-            ...applicationToStored(app),
-            isMine: true,
-          }));
-          await savePoliticianRequests(list);
-        } catch {
-          list = filterOwnPoliticianRequests(await loadPoliticianRequests(), owner);
-        }
-      } else {
-        list = filterOwnPoliticianRequests(await loadPoliticianRequests(), owner);
+      try {
+        const remote = await fetchMyPoliticianApplications();
+        list = remote.map((app) => ({
+          ...applicationToStored(app),
+          isMine: true,
+        }));
+        await savePoliticianRequests(citizenUserId, list);
+      } catch {
+        list = filterOwnPoliticianRequests(
+          await loadPoliticianRequests(citizenUserId),
+          owner,
+        );
       }
 
-      const politicianToken = await loadPoliticianToken();
+      const politicianToken = await loadPoliticianToken(citizenUserId);
       if (politicianToken) {
         try {
           const status = await fetchPoliticianStatus(politicianToken.token);
           list = await upsertPoliticianRequest(
+            citizenUserId,
             { ...applicationToStored(status), isMine: true },
             owner,
           );
@@ -163,14 +171,16 @@ export function PoliticianRequestScreen() {
         }
       }
 
-      setRequests(filterOwnPoliticianRequests(list, owner).map((r) => ({ ...r, isMine: true })));
+      setRequests(
+        filterOwnPoliticianRequests(list, owner).map((r) => ({ ...r, isMine: true })),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : t("common.tryLater"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [citizenToken, requestOwner, t]);
+  }, [citizenToken, citizenUserId, requestOwner, t]);
 
   useFocusEffect(
     useCallback(() => {
@@ -215,6 +225,11 @@ export function PoliticianRequestScreen() {
   }
 
   async function onSubmit() {
+    if (!citizenToken || !citizenUserId) {
+      appAlert(t("common.errorTitle"), t("politicianRequest.loginRequired"));
+      return;
+    }
+
     const payload = {
       fullName,
       email,
@@ -252,7 +267,7 @@ export function PoliticianRequestScreen() {
 
       const result = await politicianSignup({ ...payload, pictureUrl }, citizenToken);
       const login = await politicianLogin(email.trim(), password);
-      await savePoliticianToken(login.token, login.email);
+      await savePoliticianToken(citizenUserId, login.token, login.email);
       let stored: StoredPoliticianRequest = {
         id: result.applicationId,
         fullName: payload.fullName.trim(),
@@ -263,6 +278,7 @@ export function PoliticianRequestScreen() {
         territoryLabel: payload.territoryLabel.trim(),
         officialSourceUrl: payload.officialSourceUrl ?? null,
         status: login.status,
+        linkedUserId: Number(citizenUserId),
         submittedAt: new Date().toISOString(),
       };
       try {
@@ -273,7 +289,11 @@ export function PoliticianRequestScreen() {
       }
       const owner = await requestOwner();
       const list = filterOwnPoliticianRequests(
-        await upsertPoliticianRequest({ ...stored, isMine: true }, owner),
+        await upsertPoliticianRequest(
+          citizenUserId,
+          { ...stored, isMine: true },
+          owner,
+        ),
         owner,
       ).map((r) => ({ ...r, isMine: true }));
       setRequests(list);

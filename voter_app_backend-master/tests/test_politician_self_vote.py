@@ -6,7 +6,7 @@ import uuid
 import pytest
 
 from logic.politician_service import SELF_VOTE_ERROR
-from tests.conftest import db_fetch_one, form_post, json_post
+from tests.conftest import db_fetch_one, form_post, json_post, signup_and_verify_user
 
 
 def _politician_email() -> str:
@@ -344,3 +344,211 @@ def test_citizen_politician_applications_lists_only_linked_user(
     emails = {row["email"] for row in rows}
     assert own_email in emails
     assert other_email not in emails
+
+
+def _approve_politician_for_citizen(
+    client,
+    admin_token: str,
+    citizen_user: dict,
+    *,
+    email: str | None = None,
+) -> tuple[int, int]:
+    payload = _signup_payload(email or citizen_user["email"])
+    signup = json_post(
+        client,
+        "/politician/signup",
+        payload,
+        token=citizen_user["token"],
+    )
+    assert signup.status_code == 200, signup.get_json()
+    app_id = signup.get_json()["applicationId"]
+
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    assert client.post(
+        f"/admin/politician-applications/{app_id}/mark-paid",
+        headers=headers,
+    ).status_code == 200
+
+    approve = client.post(
+        f"/admin/politician-applications/{app_id}/approve",
+        headers={**headers, "Content-Type": "application/json"},
+        json={"internalNotes": "Verified"},
+    )
+    assert approve.status_code == 200, approve.get_json()
+    return app_id, int(approve.get_json()["figureId"])
+
+
+def test_ali_registered_azeem_can_vote_for_ali(
+    app,
+    client,
+    politician_tables,
+    verified_test_user,
+    admin_token,
+    sample_geo,
+    monkeypatch,
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    ali = signup_and_verify_user(
+        app,
+        client,
+        email=f"ali_{uuid.uuid4().hex[:8]}@institution.example.com",
+        password="TestPass123!",
+        sample_geo=sample_geo,
+        u_name="Ali",
+    )
+    _, ali_figure_id = _approve_politician_for_citizen(
+        client, admin_token, ali, email=ali["email"]
+    )
+
+    r = form_post(
+        client,
+        "/user/voteOnPublicFigure",
+        {
+            "figureID": str(ali_figure_id),
+            "userID": verified_test_user["userID"],
+            "vote": "1",
+            "goldenVote": "0",
+        },
+        token=verified_test_user["token"],
+    )
+    assert r.status_code == 200, r.get_json()
+
+    rows = form_post(
+        client,
+        "/user/getPublicFigures",
+        {"userID": verified_test_user["userID"]},
+        token=verified_test_user["token"],
+    ).get_json()
+    ali_row = [row for row in rows if int(row["figureID"]) == ali_figure_id]
+    assert ali_row
+    assert ali_row[0].get("isOwnProfile") not in (1, True)
+
+
+def test_ali_cannot_vote_for_own_public_figure(
+    app,
+    client,
+    politician_tables,
+    admin_token,
+    sample_geo,
+    monkeypatch,
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    ali = signup_and_verify_user(
+        app,
+        client,
+        email=f"ali_{uuid.uuid4().hex[:8]}@institution.example.com",
+        password="TestPass123!",
+        sample_geo=sample_geo,
+        u_name="Ali",
+    )
+    _, ali_figure_id = _approve_politician_for_citizen(
+        client, admin_token, ali, email=ali["email"]
+    )
+
+    r = form_post(
+        client,
+        "/user/voteOnPublicFigure",
+        {
+            "figureID": str(ali_figure_id),
+            "userID": ali["userID"],
+            "vote": "1",
+            "goldenVote": "0",
+        },
+        token=ali["token"],
+    )
+    assert r.status_code == 403
+    assert r.get_json().get("error") == SELF_VOTE_ERROR
+
+
+def test_citizen_can_register_politician_with_same_email(
+    app, client, politician_tables, verified_test_user, monkeypatch
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    payload = _signup_payload(verified_test_user["email"])
+    signup = json_post(
+        client,
+        "/politician/signup",
+        payload,
+        token=verified_test_user["token"],
+    )
+    assert signup.status_code == 200, signup.get_json()
+
+    row = db_fetch_one(
+        app,
+        """
+        SELECT linkedUserID FROM politicianAccount
+        WHERE politicianID = %(id)s
+        """,
+        {"id": signup.get_json()["applicationId"]},
+    )
+    assert int(row["linkedUserID"]) == int(verified_test_user["userID"])
+
+
+def test_citizen_cannot_register_politician_with_other_citizen_email(
+    app, client, politician_tables, verified_test_user, sample_geo, monkeypatch
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    other = signup_and_verify_user(
+        app,
+        client,
+        email=f"other_{uuid.uuid4().hex[:8]}@institution.example.com",
+        password="TestPass123!",
+        sample_geo=sample_geo,
+    )
+    payload = _signup_payload(other["email"])
+    signup = json_post(
+        client,
+        "/politician/signup",
+        payload,
+        token=verified_test_user["token"],
+    )
+    assert signup.status_code == 409
+    assert signup.get_json().get("error") == "email already registered"
+
+
+def test_duplicate_politician_email_blocked(
+    client, politician_tables, verified_test_user, monkeypatch
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    email = _politician_email()
+    payload = _signup_payload(email)
+    assert json_post(
+        client, "/politician/signup", payload, token=verified_test_user["token"]
+    ).status_code == 200
+    dup = json_post(
+        client, "/politician/signup", payload, token=verified_test_user["token"]
+    )
+    assert dup.status_code == 409
+
+
+def test_web_signup_blocks_existing_citizen_email_without_token(
+    client, politician_tables, verified_test_user, monkeypatch
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    payload = _signup_payload(verified_test_user["email"])
+    signup = json_post(client, "/politician/signup", payload)
+    assert signup.status_code == 409
+    assert signup.get_json().get("error") == "email already registered"
+
+
+def test_citizen_politician_applications_ignores_unlinked_other_user(
+    app, client, politician_tables, verified_test_user, monkeypatch
+):
+    """Unlinked applications belong to other citizens and must not leak."""
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    stranger_email = _politician_email()
+
+    stranger_signup = json_post(
+        client,
+        "/politician/signup",
+        _signup_payload(stranger_email),
+    )
+    assert stranger_signup.status_code == 200, stranger_signup.get_json()
+
+    r = client.get(
+        "/user/politician-applications",
+        headers={"Authorization": f"Bearer {verified_test_user['token']}"},
+    )
+    assert r.status_code == 200, r.get_json()
+    emails = {row["email"] for row in r.get_json()}
+    assert stranger_email not in emails

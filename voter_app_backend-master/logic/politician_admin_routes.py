@@ -11,6 +11,7 @@ from logic.jwt_auth import admin_token_required, decode_admin_id
 from logic.politician_service import (
     add_working_days,
     fetch_status_history,
+    link_politician_account_to_citizen_by_email,
     record_status_history,
     serialize_politician_row,
 )
@@ -146,6 +147,14 @@ class AdminApproveApplication(_AdminDecisionBase):
         city_id = row.get("territoryCityID")
         now = datetime.utcnow()
         picture = (row.get("picture") or "").strip() or None
+
+        if not row.get("linkedUserID"):
+            link_politician_account_to_citizen_by_email(
+                cursor, pid, str(row.get("email") or "")
+            )
+            refreshed = _load_application(cursor, pid)
+            if refreshed:
+                row = refreshed
 
         if figure_id:
             cursor.execute(

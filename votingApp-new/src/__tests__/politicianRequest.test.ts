@@ -89,18 +89,31 @@ describe("filterOwnPoliticianRequests", () => {
   };
 
   it("keeps requests linked to the citizen account", () => {
-    expect(
-      isOwnPoliticianRequest(mine, { citizenUserId: "42", citizenEmail: "jane@example.com" }),
-    ).toBe(true);
+    expect(isOwnPoliticianRequest(mine, { citizenUserId: "42" })).toBe(true);
   });
 
   it("drops applications from other users", () => {
     const filtered = filterOwnPoliticianRequests([mine, other], {
       citizenUserId: "42",
-      citizenEmail: "jane@example.com",
     });
     expect(filtered).toHaveLength(1);
     expect(filtered[0]?.email).toBe("jane@example.com");
+  });
+
+  it("rejects another user's row even when emails differ only by account", () => {
+    expect(
+      isOwnPoliticianRequest(other, { citizenUserId: "42" }),
+    ).toBe(false);
+  });
+
+  it("allows local politician-email fallback before linkedUserId is set", () => {
+    const pending = { ...mine, linkedUserId: null };
+    expect(
+      isOwnPoliticianRequest(pending, {
+        citizenUserId: "42",
+        politicianEmail: "jane@example.com",
+      }),
+    ).toBe(true);
   });
 });
 

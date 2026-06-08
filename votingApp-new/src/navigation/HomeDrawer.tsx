@@ -12,6 +12,7 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER,
 } from "../constants/appTheme";
+import { clearPoliticianRequestCache } from "../services/politicianRequestStorage";
 import { clearCitizenSession } from "../services/storageService";
 import { useAuthStore } from "../store/authStore";
 import type { HomeStackParamList } from "./types";
@@ -100,6 +101,10 @@ export function HomeDrawer({ visible, onClose }: Props) {
   const insets = useSafeAreaInsets();
 
   function onLogout() {
+    const userId = useAuthStore.getState().session?.userId;
+    if (userId) {
+      void clearPoliticianRequestCache(userId);
+    }
     clearCitizenSession();
     useAuthStore.getState().setSession(null);
   }

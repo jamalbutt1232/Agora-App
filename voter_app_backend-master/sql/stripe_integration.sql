@@ -195,6 +195,7 @@ LEFT JOIN publicFigure pf ON pf.figureID = pa.figureID;
 
 -- -----------------------------------------------------------------------------
 -- VIEW: citizen → own politician applications (mobile list / GET /user/politician-applications)
+-- Filter: linkedUserID only — Person A never sees Person B's rows.
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW v_citizen_politician_applications AS
 SELECT

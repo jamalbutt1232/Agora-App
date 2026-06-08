@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
   citizenLogin,
@@ -22,6 +22,7 @@ import { citizenAuthToStorageJson } from "../utils/helpers";
  */
 export function useCitizenLogin() {
   const setSession = useAuthStore((s) => s.setSession);
+  const qc = useQueryClient();
 
   return useMutation({
     /** Drop mutation result from cache quickly — auth state lives in Zustand + MMKV. */
@@ -39,6 +40,8 @@ export function useCitizenLogin() {
         variables.remember,
       );
       setSession(session, { needsProfile: false });
+      void qc.removeQueries({ queryKey: ["publicFigures"] });
+      void qc.removeQueries({ queryKey: ["publicFigure"] });
     },
   });
 }
