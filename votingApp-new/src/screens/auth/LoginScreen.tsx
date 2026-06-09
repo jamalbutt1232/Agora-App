@@ -14,7 +14,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import axios from "axios";
 
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
 import { KeyboardAwareForm } from "../../components/common/KeyboardAwareForm";
@@ -33,8 +32,7 @@ import { useAuthStore } from "../../store/authStore";
 import {
   isUserNotVerifiedError,
   mapCitizenLoginError,
-  buildAuthNetworkFailureMessage,
-  getAuthNetworkFailureHint,
+  resolveNetworkAlertMessage,
 } from "../../utils/errorHandler";
 import { parseCitizenSessionJson } from "../../utils/helpers";
 
@@ -124,14 +122,9 @@ export function LoginScreen() {
         navigation.navigate(authRoutes.completeGoogleProfile);
       }
     } catch (unknownErr) {
-      if (axios.isAxiosError(unknownErr) && !unknownErr.response) {
-        appAlert(
-          t("common.connectionFailed"),
-          buildAuthNetworkFailureMessage(
-            unknownErr.message,
-            getAuthNetworkFailureHint(),
-          ),
-        );
+      const networkMsg = resolveNetworkAlertMessage(unknownErr);
+      if (networkMsg) {
+        appAlert(t("common.connectionFailed"), networkMsg);
         return;
       }
       appAlert(t("common.errorTitle"), mapGoogleSignInError(unknownErr));
@@ -150,17 +143,9 @@ export function LoginScreen() {
         remember: rememberMe,
       });
     } catch (unknownErr) {
-      if (axios.isAxiosError(unknownErr) && !unknownErr.response) {
-        const code =
-          unknownErr.code ??
-          (unknownErr.cause instanceof Error
-            ? unknownErr.cause.message
-            : undefined);
-        const detail = [unknownErr.message, code].filter(Boolean).join(" — ");
-        appAlert(
-          t("common.connectionFailed"),
-          buildAuthNetworkFailureMessage(detail, getAuthNetworkFailureHint()),
-        );
+      const networkMsg = resolveNetworkAlertMessage(unknownErr);
+      if (networkMsg) {
+        appAlert(t("common.connectionFailed"), networkMsg);
         return;
       }
 

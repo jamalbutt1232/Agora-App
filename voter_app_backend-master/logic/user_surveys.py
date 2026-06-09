@@ -72,7 +72,7 @@ class getSurveys(Resource):
         try:
             userID = merged_payload()["userID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
 
         if not userID:
             return {"error": "empty post variables"}, 400
@@ -148,7 +148,7 @@ class getSurveys(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return {"error": "SQL query fail"}, 500
 
         rows = [_format_survey_row(dict(r)) for r in res]
         _apply_results_visibility(rows)
@@ -163,7 +163,7 @@ class voteOnSurvey(Resource):
             sID = merged_payload()["sID"]
             userID = merged_payload()["userID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
 
         if sID is None or userID is None:
             return {"error": "empty post variables"}, 400
@@ -174,7 +174,7 @@ class voteOnSurvey(Resource):
             sID = int(sID)
             userID = int(userID)
         except Exception as e:
-            return {"error": "invalid post variables", "exception": str(e)}, 400
+            return {"error": "invalid post variables"}, 400
 
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
@@ -208,7 +208,7 @@ class voteOnSurvey(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return {"error": "SQL query fail"}, 500
 
         if res == -1:
             return {"error": "quiz expired or not active"}, 400
@@ -227,7 +227,7 @@ class getSurveyResults(Resource):
             sID = merged_payload()["sID"]
             userID = merged_payload()["userID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
 
         if not sID or not userID:
             return {"error": "empty post variables"}, 400
@@ -236,7 +236,7 @@ class getSurveyResults(Resource):
             sID = int(sID)
             userID = int(userID)
         except Exception as e:
-            return {"error": "invalid post variables", "exception": str(e)}, 400
+            return {"error": "invalid post variables"}, 400
 
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
@@ -284,7 +284,7 @@ class getSurveyResults(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            return {"error": "SQL query fail"}, 500
 
         return json_safe_data(
             {

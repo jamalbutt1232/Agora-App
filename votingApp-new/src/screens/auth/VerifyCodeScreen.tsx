@@ -15,7 +15,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import axios from "axios";
 
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
 import { KeyboardAwareForm } from "../../components/common/KeyboardAwareForm";
@@ -25,8 +24,7 @@ import { useCitizenVerifyEmail } from "../../hooks/useAuth";
 import type { AuthStackParamList } from "../../navigation/types";
 import {
   mapCitizenVerifyError,
-  buildAuthNetworkFailureMessage,
-  getAuthNetworkFailureHint,
+  resolveNetworkAlertMessage,
 } from "../../utils/errorHandler";
 
 const LOGO_ICON = require("../../assets/logos/logo-icon.png");
@@ -76,19 +74,9 @@ export function VerifyCodeScreen() {
         },
       ]);
     } catch (unknownErr) {
-      if (axios.isAxiosError(unknownErr) && !unknownErr.response) {
-        const codeErr =
-          unknownErr.code ??
-          (unknownErr.cause instanceof Error
-            ? unknownErr.cause.message
-            : undefined);
-        const detail = [unknownErr.message, codeErr]
-          .filter(Boolean)
-          .join(" — ");
-        appAlert(
-          t("common.connectionFailed"),
-          buildAuthNetworkFailureMessage(detail, getAuthNetworkFailureHint()),
-        );
+      const networkMsg = resolveNetworkAlertMessage(unknownErr);
+      if (networkMsg) {
+        appAlert(t("common.connectionFailed"), networkMsg);
         return;
       }
       const raw =

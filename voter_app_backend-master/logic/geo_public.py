@@ -4,6 +4,7 @@ from flask_restful import Resource
 
 from logic.db import DB
 from logic.request_payload import merged_payload
+from logic.sql_errors import log_handler_error
 
 
 class listProvinces(Resource):
@@ -19,7 +20,8 @@ class listProvinces(Resource):
             rows = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         conn.close()
         return jsonify(rows)
 
@@ -55,7 +57,8 @@ class listCities(Resource):
             rows = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         conn.close()
         return jsonify(rows)
 
@@ -89,7 +92,8 @@ class getCityById(Resource):
             row = cursor.fetchone()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         conn.close()
         if not row:
             return {"error": "city not found"}, 404

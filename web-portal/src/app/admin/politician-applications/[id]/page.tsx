@@ -30,6 +30,9 @@ import {
 import {
   verificationStatusLabels,
   verificationStatusVariants,
+  isTerminalVerificationStatus,
+  canApproveApplication,
+  canRejectOrRequestChanges,
 } from "@/lib/constants/verification-status";
 import type { PoliticianApplicationDetail } from "@/types/admin";
 import { siteConfig } from "@/config/site";
@@ -85,6 +88,12 @@ export default function ApplicationDetailPage() {
   if (!app) return <ErrorState message="Application not found" />;
 
   const payment = normalizePaymentStatus(app.paymentStatus);
+  const terminal = isTerminalVerificationStatus(app.status);
+  const showApprove = canApproveApplication(app.status);
+  const showRejectOrChanges = canRejectOrRequestChanges(app.status);
+  const showMarkPaid =
+    (payment === "unpaid" || payment === "failed") &&
+    (app.status === "payment_pending" || app.status === "changes_requested");
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -213,15 +222,28 @@ export default function ApplicationDetailPage() {
               rows={4}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
+              readOnly={terminal}
+              disabled={terminal}
             />
           </div>
+          {terminal ? (
+            <p className="text-sm text-muted-foreground">
+              {app.status === "verified"
+                ? "This application has been approved. No further admin actions are available."
+                : "This application was rejected. No further admin actions are available."}
+            </p>
+          ) : (
           <div className="flex flex-wrap gap-2">
+            {showApprove ? (
             <Button
               disabled={acting}
               onClick={() => decide("approve")}
             >
               Approve
             </Button>
+            ) : null}
+            {showRejectOrChanges ? (
+            <>
             <Button
               variant="destructive"
               disabled={acting}
@@ -236,9 +258,9 @@ export default function ApplicationDetailPage() {
             >
               Request changes
             </Button>
-            {payment === "unpaid" &&
-            (app.status === "payment_pending" ||
-              app.status === "changes_requested") ? (
+            </>
+            ) : null}
+            {showMarkPaid ? (
               <Button
                 variant="secondary"
                 disabled={acting}
@@ -262,10 +284,13 @@ export default function ApplicationDetailPage() {
               </Button>
             ) : null}
           </div>
+          )}
+          {!terminal ? (
           <p className="text-xs text-muted-foreground">
             Approve creates a verified public figure profile. Mark paid (test) is
             only available when ALLOW_ADMIN_MARK_PAID is enabled on the API.
           </p>
+          ) : null}
         </CardContent>
       </Card>
     </div>

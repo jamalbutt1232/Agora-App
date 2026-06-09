@@ -13,7 +13,7 @@
 --
 -- Backend:
 --   logic/politician_stripe.py      — politician one-time fee (Checkout mode=payment)
---   logic/webhookFunctions.py       — citizen premium subscription (mode=subscription)
+--   logic/citizen_stripe.py         — citizen premium subscription (mode=subscription)
 --   main.py POST /webhook           — routes checkout.session.completed by metadata
 --
 -- Env (.env):
@@ -48,7 +48,8 @@ USE voterApp;
 --   payment_received | verified | rejected
 --
 -- paymentStatus values (politicianAccount.paymentStatus):
---   unpaid | paid
+--   unpaid (default) | paid | failed
+-- paidAt: set when paymentStatus becomes paid (NULL otherwise)
 -- -----------------------------------------------------------------------------
 
 -- -----------------------------------------------------------------------------
@@ -134,7 +135,7 @@ CREATE TABLE politicianStatusHistory (
 -- FLOW B — Citizen premium subscription (legacy)
 -- -----------------------------------------------------------------------------
 -- Stripe Checkout mode=subscription (no payment_type metadata on session).
--- Webhook checkout.session.completed → webhookFunctions.checkoutSessionCompleted()
+-- Webhook checkout.session.completed → citizen_stripe.citizen_checkout_completed()
 --   1. Match users.email to session.customer_details.email
 --   2. UPDATE users.stripeCustomerID
 --   3. INSERT premiumSubscription (subscriptionID = Stripe subscription id)

@@ -14,6 +14,7 @@ from logic.r2_uploads import (
     r2_configured,
     request_public_api_base_url,
 )
+from logic.sql_errors import log_handler_error
 
 _KEY_SAFE = re.compile(r"^[a-z0-9][a-z0-9_./-]{0,256}$", re.IGNORECASE)
 
@@ -47,7 +48,6 @@ class PresignedUpload(Resource):
         if not file_name or not file_type or not folder:
             return {
                 "error": "missing fields",
-                "exception": "fileName, fileType, and folder are required",
             }, 400
 
         try:
@@ -56,7 +56,7 @@ class PresignedUpload(Resource):
             else:
                 file_size = None
         except (TypeError, ValueError):
-            return {"error": "invalid fileSize", "exception": "fileSize must be an integer"}, 400
+            return {"error": "invalid fileSize"}, 400
 
         try:
             result = create_presigned_image_upload(
@@ -67,7 +67,8 @@ class PresignedUpload(Resource):
                 api_base_override=request_public_api_base_url(),
             )
         except R2UploadError as exc:
-            return {"error": str(exc), "exception": str(exc)}, exc.status_code
+            log_handler_error(exc)
+            return {"error": "upload failed"}, exc.status_code
 
         return result, 200
 
@@ -97,8 +98,10 @@ class MediaObjectServe(Resource):
             code = exc.response.get("Error", {}).get("Code", "")
             if code in ("NoSuchKey", "404", "NotFound"):
                 return {"error": "object not found"}, 404
+            log_handler_error(exc)
             return {"error": "could not read object"}, 502
-        except BotoCoreError:
+        except BotoCoreError as exc:
+            log_handler_error(exc)
             return {"error": "could not read object"}, 502
 
         return Response(

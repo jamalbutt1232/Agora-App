@@ -8,6 +8,7 @@ import type { AdminLoginResponse } from "@/types/admin";
 export async function adminLogin(email: string, password: string) {
   return apiFormPost<AdminLoginResponse>("/admin/login", {
     body: { email, pass: password },
+    loginRequest: true,
   });
 }
 

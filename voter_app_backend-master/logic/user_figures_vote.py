@@ -38,7 +38,7 @@ class voteOnPublicFigure(Resource):
             vote = merged_payload()["vote"]
             goldenVote = merged_payload()["goldenVote"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
 
         if pfID is None or userID is None or vote is None or goldenVote is None:
             return {"error": "empty post variables"}, 400
@@ -62,7 +62,7 @@ class voteOnPublicFigure(Resource):
         except ValueError as exc:
             if "not a citizen token" in str(exc).lower():
                 return {"message": "Token is invalid"}, 403
-            return {"error": "invalid post variables", "exception": str(exc)}, 400
+            return {"error": "invalid post variables"}, 400
 
         if vote not in [0, 1]:
             return {"error": "invalid vote value"}, 400
@@ -107,7 +107,7 @@ class voteOnPublicFigure(Resource):
             )
             if res == -4:
                 conn.close()
-                return {"error": "user not found"}, 400
+                return {"error": "unauthorized"}, 401
             if res == -1:
                 conn.close()
                 return {"error": "user out of daily votes"}, 400
@@ -149,7 +149,7 @@ class getPublicFigureVotes(Resource):
         try:
             figureID = merged_payload()["figureID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
         if not figureID:
             return {"error": "empty post variables"}, 400
 
@@ -191,7 +191,7 @@ class getPublicFigureTrend(Resource):
         try:
             figureID = merged_payload()["figureID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
         if not figureID:
             return {"error": "empty post variables"}, 400
 

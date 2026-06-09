@@ -89,7 +89,7 @@ export default {
     instruction: "Inserisci il tuo indirizzo email.",
     fieldEmailRequired: "Si prega di fornire e-mail",
     fieldEmailInvalid: "E-mail non valido",
-    successBody: "Un codice di ripristino è stato inviato al tuo indirizzo email.",
+    successBody: "Un codice di reset è stato inviato alla tua email.",
     hasCodePrompt: "Hai già un codice? ",
     hasCodeFull: "Hai già un codice di ripristino? ",
     continue: "CONTINUE",
@@ -448,7 +448,7 @@ export default {
       emailNotFound: "Impossibile trovare un utente con quell'email.",
       wrongPassword: "Password errata.",
       emailExists: "Questo indirizzo e-mail è già in uso.",
-      authFailed: "Autenticazione fallita.",
+      authFailed: "Impossibile accedere con le credenziali fornite.",
     },
     signup: {
       duplicateEmail: "Questo indirizzo e-mail è già in uso.",
@@ -479,7 +479,7 @@ export default {
       sqlFail: "Verifica non riuscita. Riprova più tardi.",
     },
     passwordRequest: {
-      emailNotFound: "Questa email non esiste.",
+      emailNotFound: "Nessun account esiste con questa email.",
       emailSendFailed:
         "Invio email non riuscito. Controlla la configurazione del server o riprova.",
       sqlFail: "Errore sul server durante la richiesta.",

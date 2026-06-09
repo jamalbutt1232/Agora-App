@@ -1,6 +1,7 @@
 """Politician self-service API — separate from citizen `/auth/*`."""
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 import jwt
@@ -24,29 +25,27 @@ from logic.politician_service import (
     validate_politician_signup_email,
 )
 from logic.r2_uploads import request_public_api_base_url
+from logic.login_security import (
+    check_bcrypt_password,
+    invalid_credentials_response,
+    run_dummy_password_check,
+)
+from logic.sql_errors import log_handler_error
 from logic.user_profile import _picture_url_from_payload
 
 try:
     import bcrypt as _bcrypt
-except ImportError:  # pragma: no cover
-    _bcrypt = None
+except ImportError as exc:  # pragma: no cover
+    raise RuntimeError("bcrypt is required for politician authentication") from exc
 
+logger = logging.getLogger(__name__)
 
 def _hash_password(password: str) -> str:
-    if _bcrypt is None:
-        raise RuntimeError("bcrypt is not installed")
     return _bcrypt.hashpw(password.encode("utf-8"), _bcrypt.gensalt()).decode("utf-8")
 
 
 def _check_password(stored: str, password: str) -> bool:
-    if not stored:
-        return False
-    try:
-        if _bcrypt is not None:
-            return _bcrypt.checkpw(password.encode("utf-8"), stored.encode("utf-8"))
-    except ValueError:
-        pass
-    return stored == password
+    return check_bcrypt_password(stored, password)
 
 
 def _json_body() -> dict:
@@ -132,7 +131,6 @@ class PoliticianSignup(Resource):
                 cursor, email, linked_user_id
             )
             if not ok:
-                conn.close()
                 return {"error": email_err or "email already registered"}, 409
 
             city_id = resolve_territory_city_id(cursor, territory_type, territory_label)
@@ -175,10 +173,12 @@ class PoliticianSignup(Resource):
             )
             conn.commit()
         except Exception as exc:
+            logger.exception("Politician signup failed")
+            log_handler_error(exc)
+            return {"error": "registration failed"}, 500
+        finally:
             conn.close()
-            return {"error": "registration failed", "exception": str(exc)}, 500
 
-        conn.close()
         return jsonify(
             {
                 "message": "Politician account created. Complete payment to continue.",
@@ -197,7 +197,8 @@ class PoliticianLogin(Resource):
             email = (merged_payload().get("email") or "").strip().lower()
             password = merged_payload().get("pass") or merged_payload().get("password") or ""
         except Exception as exc:
-            return {"error": "incorrect post variables", "exception": str(exc)}, 400
+            log_handler_error(exc)
+            return {"error": "incorrect post variables"}, 400
 
         if not email or not password:
             return {"error": "empty post variables"}, 400
@@ -211,23 +212,29 @@ class PoliticianLogin(Resource):
             )
             row = cursor.fetchone()
         except Exception as exc:
+            log_handler_error(exc)
+            return {"error": "SQL query fail"}, 500
+        finally:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(exc)}, 500
 
         if not row:
-            conn.close()
-            return {"error": "email not found"}, 401
+            logger.warning("Politician login failed: unknown email")
+            run_dummy_password_check(
+                lambda h, p: _check_password(h, p),
+                password,
+            )
+            return invalid_credentials_response()
 
         stored = (row.get("passwordHash") or "").strip()
-        password_ok = _check_password(stored, password)
-
-        if not password_ok:
-            conn.close()
-            return {"error": "incorrect password"}, 401
+        if not _check_password(stored, password):
+            logger.warning(
+                "Politician login failed: wrong password for politicianID=%s",
+                row.get("politicianID"),
+            )
+            return invalid_credentials_response()
 
         token = _encode_politician_token(int(row["politicianID"]))
         payload = politician_session_payload(row, token)
-        conn.close()
         return jsonify(payload)
 
 
@@ -242,8 +249,10 @@ class PoliticianMe(Resource):
         politician_id = decode_politician_id()
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
-        row = _load_politician_by_id(cursor, politician_id)
-        conn.close()
+        try:
+            row = _load_politician_by_id(cursor, politician_id)
+        finally:
+            conn.close()
         if not row:
             return {"error": "account not found"}, 404
         token = request.headers.get("Authorization", "").split(" ")[-1]
@@ -261,14 +270,15 @@ class PoliticianStatus(Resource):
         politician_id = decode_politician_id()
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
-        row = _load_politician_by_id(cursor, politician_id)
-        if not row:
+        try:
+            row = _load_politician_by_id(cursor, politician_id)
+            if not row:
+                return {"error": "account not found"}, 404
+            detail = serialize_politician_row(row)
+            detail["history"] = fetch_status_history_safe(cursor, politician_id)
+            return jsonify(detail)
+        finally:
             conn.close()
-            return {"error": "account not found"}, 404
-        detail = serialize_politician_row(row)
-        detail["history"] = fetch_status_history_safe(cursor, politician_id)
-        conn.close()
-        return jsonify(detail)
 
 
 def fetch_status_history_safe(cursor, politician_id: int) -> list:
@@ -316,7 +326,6 @@ class CitizenPoliticianApplications(Resource):
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            # Only rows explicitly linked to this citizen — never other users' forms.
             cursor.execute(
                 """
                 SELECT * FROM politicianAccount
@@ -327,10 +336,11 @@ class CitizenPoliticianApplications(Resource):
             )
             rows = cursor.fetchall() or []
         except Exception as exc:
+            log_handler_error(exc)
+            return {"error": "SQL query fail"}, 500
+        finally:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(exc)}, 500
 
-        conn.close()
         payload = []
         for row in rows:
             item = serialize_politician_row(row)

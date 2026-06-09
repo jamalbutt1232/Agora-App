@@ -40,6 +40,21 @@ def extract_email_domain(email: str) -> str:
     return match.group(1)
 
 
+def _is_italian_municipal_domain(domain: str) -> bool:
+    """
+    Italian comune domains use label 'comune', not the substring in arbitrary names.
+    Examples: comune.roma.it, milano.comune.it — not notmycomunity.it
+    """
+    if not domain.endswith(".it"):
+        return False
+    labels = domain.split(".")
+    if len(labels) < 3:
+        return False
+    if labels[0] == "comune":
+        return True
+    return "comune" in labels[1:-1]
+
+
 def validate_politician_email(email: str) -> tuple[bool, str | None]:
     """Return (ok, error_message)."""
     trimmed = (email or "").strip().lower()
@@ -58,9 +73,13 @@ def validate_politician_email(email: str) -> tuple[bool, str | None]:
         return False, "personal email domains are not permitted for politician registration"
 
     if politician_require_institutional_email() and not allowed:
-        gov_like = domain.endswith(".gov.it") or domain.endswith(".gov") or ".gov." in domain
+        gov_like = (
+            domain.endswith(".gov.it")
+            or domain.endswith(".gov")
+            or ".gov." in domain
+        )
         edu_like = domain.endswith(".edu") or domain.endswith(".edu.it")
-        if not (gov_like or edu_like or domain.endswith(".it") and "comune" in domain):
+        if not (gov_like or edu_like or _is_italian_municipal_domain(domain)):
             return False, "an institutional email address is required"
 
     return True, None

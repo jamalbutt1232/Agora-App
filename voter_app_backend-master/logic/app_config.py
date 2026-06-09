@@ -219,7 +219,7 @@ def apply_mysql_config(app) -> None:
 
 def webhook_mysql_connector_config() -> dict:
     """
-  MySQL connection dict for `logic/webhookFunctions.py` (RQ Stripe worker).
+  Legacy MySQL connection dict for standalone Stripe workers.
   Uses `WEBHOOK_MYSQL_*` when set, otherwise the same `MYSQL_*` vars as the API.
   """
     port_raw = os.environ.get("WEBHOOK_MYSQL_PORT") or os.environ.get("MYSQL_PORT")

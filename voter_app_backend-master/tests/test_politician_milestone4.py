@@ -117,6 +117,30 @@ def test_politician_signup_duplicate_email_blocked(client, politician_tables, mo
     assert r.status_code == 409
 
 
+def test_politician_login_rejects_unknown_and_wrong_password_same_error(
+    client, politician_tables, monkeypatch,
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    payload = _signup_payload()
+    json_post(client, "/politician/signup", payload)
+
+    unknown = form_post(
+        client,
+        "/politician/login",
+        {"email": "nobody@test.com", "pass": payload["password"]},
+    )
+    wrong = form_post(
+        client,
+        "/politician/login",
+        {"email": payload["email"], "pass": "wrong-password-123"},
+    )
+
+    assert unknown.status_code == 401
+    assert wrong.status_code == 401
+    assert unknown.get_json() == {"error": "invalid credentials"}
+    assert wrong.get_json() == {"error": "invalid credentials"}
+
+
 def test_politician_login_and_status(client, politician_tables, monkeypatch):
     monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
     payload = _signup_payload()

@@ -1,29 +1,42 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
+import axios from "axios";
 
 import { appConfig } from "../constants/appConfig";
+import {
+  LOGIN_FAILED_MESSAGE,
+  PASSWORD_RESET_NOT_FOUND_MESSAGE,
+} from "../constants/authMessages";
+import { ApiRequestError } from "../services/apiClient";
 import i18n from "../i18n/config";
 
-/** Maps backend / Flutter-style messages (localized). */
-export function mapCitizenLoginError(raw: string): string {
-  const s = raw.toLowerCase();
-  if (s.includes("user not verified")) {
-    return i18n.t("errors.login.userNotVerified");
+export { LOGIN_FAILED_MESSAGE };
+
+export function isBackendUnreachableError(error: unknown): boolean {
+  return error instanceof ApiRequestError && error.status === 0;
+}
+
+export function isNetworkFailureError(error: unknown): boolean {
+  if (isBackendUnreachableError(error)) {
+    return true;
   }
-  if (s.includes("email not found")) {
-    return i18n.t("errors.login.emailNotFound");
+  return axios.isAxiosError(error) && !error.response;
+}
+
+export function getApiErrorMessage(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    return error.message;
   }
-  if (s.includes("incorrect password")) {
-    return i18n.t("errors.login.wrongPassword");
-  }
-  if (s.includes("email_exists")) {
-    return i18n.t("errors.login.emailExists");
-  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Maps login failures to a single safe message (no account enumeration). */
+export function mapCitizenLoginError(_raw: string): string {
   return i18n.t("errors.login.authFailed");
 }
 
-export function isUserNotVerifiedError(raw: string): boolean {
-  return raw.toLowerCase().includes("user not verified");
+export function isUserNotVerifiedError(_raw: string): boolean {
+  return false;
 }
 
 /** Maps backend / MySQL / Flask messages (localized). */
@@ -113,7 +126,10 @@ export function mapCitizenVerifyError(raw: string): string {
 /** `passwordrequest_screen.dart` — request reset code. */
 export function mapPasswordRequestError(raw: string): string {
   const s = raw.toLowerCase();
-  if (s.includes("email not found")) {
+  if (
+    s.includes("no account exists with this email") ||
+    raw === PASSWORD_RESET_NOT_FOUND_MESSAGE
+  ) {
     return i18n.t("errors.passwordRequest.emailNotFound");
   }
   if (s.includes("email send failed")) {
@@ -185,4 +201,19 @@ export function getAuthNetworkFailureHint(): string {
     return i18n.t("errors.network.hintIos");
   }
   return i18n.t("errors.network.hintGeneric");
+}
+
+/** User-facing network/backend-down message for auth and API screens. */
+export function resolveNetworkAlertMessage(error: unknown): string | null {
+  if (isBackendUnreachableError(error)) {
+    return getApiErrorMessage(error);
+  }
+  if (axios.isAxiosError(error) && !error.response) {
+    const code =
+      error.code ??
+      (error.cause instanceof Error ? error.cause.message : undefined);
+    const detail = [error.message, code].filter(Boolean).join(" — ");
+    return buildAuthNetworkFailureMessage(detail, getAuthNetworkFailureHint());
+  }
+  return null;
 }

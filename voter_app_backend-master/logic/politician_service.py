@@ -141,7 +141,10 @@ def serialize_politician_row(row: dict[str, Any]) -> dict[str, Any]:
     decision = row.get("decisionAt")
     sla_due = row.get("slaDueAt")
     status = str(row.get("accountStatus") or "payment_pending")
-    payment_status = str(row.get("paymentStatus") or "unpaid")
+    from logic.politician_stripe import normalize_payment_status
+
+    payment_status = normalize_payment_status(row.get("paymentStatus"))
+    paid_at = row.get("paidAt")
 
     if status == "pending_verification" and payment_status == "paid":
         public_status = "pending_verification"
@@ -169,6 +172,7 @@ def serialize_politician_row(row: dict[str, Any]) -> dict[str, Any]:
         "pictureUrl": row.get("picture"),
         "status": public_status,
         "paymentStatus": payment_status,
+        "paidAt": paid_at.isoformat() if isinstance(paid_at, datetime) else paid_at,
         "submittedAt": submitted.isoformat() if isinstance(submitted, datetime) else submitted,
         "decisionAt": decision.isoformat() if isinstance(decision, datetime) else decision,
         "internalNotes": row.get("internalNotes"),

@@ -1,6 +1,7 @@
 {
   "cli": {
-    "version": ">= 13.0.0"
+    "version": ">= 13.0.0",
+    "appVersionSource": "local"
   },
   "build": {
     "preview": {
@@ -9,8 +10,10 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "http://153.92.210.215",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.agoraapp.tech",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "200473562660-kt218up78psia954jgtvml6rek8461vh.apps.googleusercontent.com",
+        "EXPO_PUBLIC_R2_PUBLIC_URL": "https://28fb165b9ba79de2241cb7697882c5bd.r2.cloudflarestorage.com",
+        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_test_51JyE9fJIcXErNGOZSpsEgMGy4MxqVmAnCQ8ibzCCE51zdb9wNB7tgM3sQAq4BXRSGA54QY9yJWGYG4cbWzCgrO3f00wSwyWZqX"
       }
     },
     "production": {
@@ -18,8 +21,10 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "http://153.92.210.215",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com"
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.agoraapp.tech",
+        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "200473562660-kt218up78psia954jgtvml6rek8461vh.apps.googleusercontent.com",
+        "EXPO_PUBLIC_R2_PUBLIC_URL": "https://28fb165b9ba79de2241cb7697882c5bd.r2.cloudflarestorage.com",
+        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_test_51JyE9fJIcXErNGOZSpsEgMGy4MxqVmAnCQ8ibzCCE51zdb9wNB7tgM3sQAq4BXRSGA54QY9yJWGYG4cbWzCgrO3f00wSwyWZqX"
       }
     }
   }

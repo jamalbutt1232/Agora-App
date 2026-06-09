@@ -3,6 +3,7 @@ import type { PoliticianPaymentStatus } from "@/types/politician";
 export const paymentStatusLabels: Record<PoliticianPaymentStatus, string> = {
   unpaid: "Unpaid",
   paid: "Paid",
+  failed: "Failed",
 };
 
 export const paymentStatusVariants: Record<
@@ -11,11 +12,27 @@ export const paymentStatusVariants: Record<
 > = {
   unpaid: "warning",
   paid: "success",
+  failed: "destructive",
 };
 
-/** Normalize API values; unknown strings fall back to unpaid. */
+/** User-facing copy for politician portal payment step. */
+export const paymentStatusMessages: Record<PoliticianPaymentStatus, string> = {
+  unpaid: "Payment pending.",
+  paid: "Payment received. Verification pending.",
+  failed: "Payment failed. Please try again.",
+};
+
+/** Normalize API values to unpaid | paid | failed. */
 export function normalizePaymentStatus(
   value: string | undefined | null,
 ): PoliticianPaymentStatus {
-  return value === "paid" ? "paid" : "unpaid";
+  const v = (value || "").trim().toLowerCase();
+  if (v === "paid" || v === "failed") return v;
+  return "unpaid";
+}
+
+export function canRetryPoliticianPayment(
+  paymentStatus: PoliticianPaymentStatus,
+): boolean {
+  return paymentStatus === "unpaid" || paymentStatus === "failed";
 }

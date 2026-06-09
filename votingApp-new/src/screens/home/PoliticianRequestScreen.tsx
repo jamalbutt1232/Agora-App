@@ -27,6 +27,7 @@ import {
 } from "../../constants/appTheme";
 import {
   fetchMyPoliticianApplications,
+  isPoliticianAuthError,
   fetchPoliticianStatus,
   politicianLogin,
   politicianSignup,
@@ -166,8 +167,10 @@ export function PoliticianRequestScreen() {
             { ...applicationToStored(status), isMine: true },
             owner,
           );
-        } catch {
-          /* token expired — ignore */
+        } catch (e) {
+          if (!isPoliticianAuthError(e)) {
+            throw e;
+          }
         }
       }
 

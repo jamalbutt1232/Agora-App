@@ -10,6 +10,7 @@ from logic.db import DB
 from logic.jwt_auth import admin_token_required as token_required
 from logic.s3_storage import public_object_url, s3_bucket_name, upload_file_to_s3
 from logic.request_payload import merged_payload
+from logic.sql_errors import log_handler_error
 
 class getUserCount(Resource):
     method_decorators = [token_required]
@@ -21,7 +22,8 @@ class getUserCount(Resource):
             cursor.execute('select verified, count(*) from users group by verified')
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500  
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500  
         results = cursor.fetchall()
         conn.close()
         return results, 200
@@ -39,7 +41,8 @@ class getSuggestions(Resource):
             results = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         return results, 200
 
@@ -50,7 +53,8 @@ class deleteSuggestion(Resource):
             sID = merged_payload()['sID']
         except Exception as e:
            # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not sID:
             return {'error': 'empty post variables'}, 400
         conn = DB.connection.get_connection()
@@ -63,7 +67,8 @@ class deleteSuggestion(Resource):
             , {'sID':sID})
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         return {'rows affected': cursor.rowcount,
                 'message': 'deleted'}, 200
@@ -81,7 +86,8 @@ class getComplaints(Resource):
             results = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         return results, 200
 
@@ -92,7 +98,8 @@ class deleteComplaint(Resource):
             cID = merged_payload()['cID']
         except Exception as e:
             #print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not cID:
             return {'error': 'empty post variables'}, 400
         conn = DB.connection.get_connection()
@@ -105,7 +112,8 @@ class deleteComplaint(Resource):
             , {'cID':cID})
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         return {'rows affected': cursor.rowcount,
                 'message': 'deleted'}, 200

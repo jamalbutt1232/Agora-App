@@ -12,11 +12,19 @@ import {
 } from "@/components/ui/card";
 import { VerificationStatusCard } from "@/components/politician/verification-status-card";
 import { LoadingBlock, ErrorState } from "@/components/common/state-messages";
+import {
+  normalizePaymentStatus,
+  paymentStatusMessages,
+} from "@/lib/constants/payment-status";
 import { verificationStatusLabels } from "@/lib/constants/verification-status";
 import { fetchPoliticianStatus } from "@/lib/api/politician";
 import { getPoliticianToken, setPoliticianSession } from "@/lib/auth/session";
 import { routes } from "@/config/routes";
-import type { PoliticianSession, PoliticianVerificationStatus } from "@/types/politician";
+import type {
+  PoliticianPaymentStatus,
+  PoliticianSession,
+  PoliticianVerificationStatus,
+} from "@/types/politician";
 
 const flowSteps: PoliticianVerificationStatus[] = [
   "payment_pending",
@@ -25,7 +33,13 @@ const flowSteps: PoliticianVerificationStatus[] = [
   "verified",
 ];
 
-function StatusGuide({ current }: { current: PoliticianVerificationStatus }) {
+function StatusGuide({
+  current,
+  paymentStatus,
+}: {
+  current: PoliticianVerificationStatus;
+  paymentStatus: PoliticianPaymentStatus;
+}) {
   const guides: Record<PoliticianVerificationStatus, { title: string; body: string; cta?: string; href?: string }> = {
     draft: {
       title: "Complete registration",
@@ -65,11 +79,25 @@ function StatusGuide({ current }: { current: PoliticianVerificationStatus }) {
     },
   };
   const g = guides[current];
+  const paymentNote =
+    paymentStatus === "paid" && current === "pending_verification"
+      ? "Payment received. Verification pending."
+      : paymentStatusMessages[paymentStatus];
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">{g.title}</CardTitle>
-        <CardDescription>{g.body}</CardDescription>
+        <CardDescription>
+          {g.body}
+          {paymentStatus !== "paid" || current === "payment_pending" ? (
+            <>
+              <br />
+              <span className="mt-2 block font-medium text-foreground">
+                {paymentNote}
+              </span>
+            </>
+          ) : null}
+        </CardDescription>
       </CardHeader>
       {g.cta && g.href ? (
         <CardContent>
@@ -84,6 +112,8 @@ function StatusGuide({ current }: { current: PoliticianVerificationStatus }) {
 
 export default function VerificationStatusPage() {
   const [session, setSession] = useState<PoliticianSession | null>(null);
+  const [paymentStatus, setPaymentStatus] =
+    useState<PoliticianPaymentStatus>("unpaid");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -103,6 +133,7 @@ export default function VerificationStatusPage() {
           figureId: detail.figureId ?? null,
         };
         setSession(next);
+        setPaymentStatus(normalizePaymentStatus(detail.paymentStatus));
         setPoliticianSession(token, JSON.stringify(next));
       })
       .catch((e) =>
@@ -118,7 +149,7 @@ export default function VerificationStatusPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <VerificationStatusCard status={session.status} />
-      <StatusGuide current={session.status} />
+      <StatusGuide current={session.status} paymentStatus={paymentStatus} />
 
       <Card>
         <CardHeader>

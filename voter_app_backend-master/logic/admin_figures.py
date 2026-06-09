@@ -11,6 +11,7 @@ from logic.jwt_auth import admin_token_required as token_required
 from logic.s3_storage import public_object_url, s3_bucket_name, upload_file_to_s3
 from logic.request_payload import merged_payload
 from logic.sql_validators import validate_city_ids_csv
+from logic.sql_errors import log_handler_error
 
 class AddFigure(Resource):
     method_decorators = [token_required]
@@ -22,7 +23,8 @@ class AddFigure(Resource):
             cityID = merged_payload()['cityID']
         except Exception as e:
             # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
 
         if not cityID or not Fname or not pic or not designation:
             return {'error': 'empty post variables'}, 400
@@ -47,7 +49,8 @@ class AddFigure(Resource):
             )
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500 
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500 
         conn.close() 
         return {'rows affected': cursor.rowcount,
                 'message': 'added succesfully'}, 200
@@ -66,7 +69,8 @@ class getPublicFigures(Resource):
             results = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         return results, 200
 class publicFigureDetail(Resource):
@@ -76,7 +80,8 @@ class publicFigureDetail(Resource):
             pfID = merged_payload()['pfID']
         except Exception as e:
            # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not pfID:
             return {'error': 'empty post variables'}, 400
 
@@ -96,7 +101,8 @@ class publicFigureDetail(Resource):
             results2 = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         for idx, row in enumerate(result):
             result[idx]['recordDate'] = (str(result[idx]['recordDate']))
@@ -116,7 +122,8 @@ class publicFigureDetailFiltered(Resource):
             gender = merged_payload()['gender']
         except Exception as e:
             #print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not pfID:
             return {'error': 'empty post variables'}, 400
 
@@ -134,7 +141,8 @@ class publicFigureDetailFiltered(Resource):
             )
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         for result in cursor.stored_results():
             res = result.fetchall()
         
@@ -147,7 +155,8 @@ class publicFigureDetailFiltered(Resource):
             res2 = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         # res[0].append(res2[0]['goldenFreq'])
         # res[1].append(0)
@@ -166,7 +175,8 @@ class deletePublicFigure(Resource):
             pfID = merged_payload()['pfID']
         except Exception as e:
             #print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not pfID:
             return {'error': 'empty post variables'}, 400
         conn = DB.connection.get_connection()
@@ -191,7 +201,8 @@ class editPublicFigure(Resource):
             picUrl = int(merged_payload()['isURL'])
         except Exception as e:
             #print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
 
         if not cityID or not Fname or not pic or not designation or not pfID:
             return {'error': 'empty post variables'}, 400
@@ -212,7 +223,8 @@ class editPublicFigure(Resource):
                 pic = public_object_url(obj_key)
             except Exception as e:
                 conn.close()
-                return {'error': 'SQL query fail', 'exception': str(e)}, 500 
+                log_handler_error(e)
+                return {'error': 'SQL query fail'}, 500 
 
         try:
             #print(Fname, pic, designation, cityID, pfID)
@@ -225,7 +237,8 @@ class editPublicFigure(Resource):
             )
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500 
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500 
         conn.close() 
         return {'rows affected': cursor.rowcount,
                 'message': 'added succesfully'}, 200
@@ -238,7 +251,8 @@ class mostLikedDisliked(Resource):
             limit = int(merged_payload()['limit'])
         except Exception as e:
            # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
 
         if not limit:
             return {'error': 'empty post variables'}, 400
@@ -264,7 +278,8 @@ class mostLikedDisliked(Resource):
 
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         for i in range(0, limit, 1):
             try:

@@ -17,7 +17,7 @@ def test_login_unknown_email_returns_401(client, require_db):
         {"email": "nobody@example.com", "pass": "wrong"},
     )
     assert r.status_code == 401
-    assert r.get_json().get("error") == "email not found"
+    assert r.get_json().get("error") == "invalid credentials"
 
 
 def test_signup_missing_fields_returns_400(client):

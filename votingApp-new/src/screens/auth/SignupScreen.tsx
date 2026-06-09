@@ -15,7 +15,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import axios from "axios";
 
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
 import { AuthSelectField } from "../../components/auth/AuthSelectField";
@@ -37,8 +36,7 @@ import type { CitizenSignupInput } from "../../services/authService";
 import type { AuthStackParamList } from "../../navigation/types";
 import {
   formatCitizenSignupAlertMessage,
-  buildAuthNetworkFailureMessage,
-  getAuthNetworkFailureHint,
+  resolveNetworkAlertMessage,
 } from "../../utils/errorHandler";
 import { dobIsoFromClaimedAge, validateClaimedAge } from "../../utils/dobSignup";
 import {
@@ -183,14 +181,9 @@ export function SignupScreen() {
         navigation.navigate(authRoutes.completeGoogleProfile);
       }
     } catch (unknownErr) {
-      if (axios.isAxiosError(unknownErr) && !unknownErr.response) {
-        appAlert(
-          t("common.connectionFailed"),
-          buildAuthNetworkFailureMessage(
-            unknownErr.message,
-            getAuthNetworkFailureHint(),
-          ),
-        );
+      const networkMsg = resolveNetworkAlertMessage(unknownErr);
+      if (networkMsg) {
+        appAlert(t("common.connectionFailed"), networkMsg);
         return;
       }
       appAlert(t("common.errorTitle"), mapGoogleSignInError(unknownErr));
@@ -224,19 +217,9 @@ export function SignupScreen() {
         },
       ]);
     } catch (unknownErr) {
-      if (axios.isAxiosError(unknownErr) && !unknownErr.response) {
-        const codeErr =
-          unknownErr.code ??
-          (unknownErr.cause instanceof Error
-            ? unknownErr.cause.message
-            : undefined);
-        const detail = [unknownErr.message, codeErr]
-          .filter(Boolean)
-          .join(" — ");
-        appAlert(
-          t("common.connectionFailed"),
-          buildAuthNetworkFailureMessage(detail, getAuthNetworkFailureHint()),
-        );
+      const networkMsg = resolveNetworkAlertMessage(unknownErr);
+      if (networkMsg) {
+        appAlert(t("common.connectionFailed"), networkMsg);
         return;
       }
       const raw =

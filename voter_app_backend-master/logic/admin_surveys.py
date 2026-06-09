@@ -14,6 +14,7 @@ from logic.request_payload import merged_payload
 from logic.survey_aggregates import admin_survey_aggregate_joins, admin_survey_aggregate_sql
 from logic.survey_response_types import ALL_RESPONSE_TYPES, SCALE_TYPES, normalize_response_type
 from logic.ballot_options import seed_ballot_options
+from logic.sql_errors import log_handler_error
 
 class addSurvey(Resource):
     method_decorators = [token_required]
@@ -29,7 +30,8 @@ class addSurvey(Resource):
             topicID = (merged_payload().get('topicID') or '').strip()
 
         except Exception as e:
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not sText or not endDate or not srbv or not resultsPublic or not details:
             return {'error': 'empty post variables'}, 400
 
@@ -79,7 +81,8 @@ class addSurvey(Resource):
             conn.commit()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500 
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500 
         conn.close() 
         return {'rows affected': rowsAffected,
                 'message': 'added succesfully'}, 200
@@ -101,7 +104,8 @@ class getSurveys(Resource):
             res = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         for idx, row in enumerate(res):
             res[idx] = json_safe_row(dict(row))
@@ -131,7 +135,8 @@ class deleteSurvey(Resource):
             sID = merged_payload()['sID']
         except Exception as e:
            # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not sID:
             return {'error': 'empty post variables'}, 400
         conn = DB.connection.get_connection()
@@ -146,7 +151,8 @@ class deleteSurvey(Resource):
             rc=cursor.rowcount
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         return {'rows affected': rc,
                 'message': 'deleted'}, 200
@@ -162,7 +168,8 @@ class getSurveysFiltered(Resource):
             gender = merged_payload()['gender']
         except Exception as e:
             # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not sID or not minAge or not maxAge or not filterGender:
             return {'error': 'empty post variables'}, 400
 
@@ -209,7 +216,8 @@ class getSurveysFiltered(Resource):
             
         except Exception as e:
             # conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         
         conn.close()
         for idx, row in enumerate(res):

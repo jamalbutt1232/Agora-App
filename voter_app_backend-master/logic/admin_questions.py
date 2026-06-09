@@ -11,6 +11,7 @@ from logic.jwt_auth import admin_token_required as token_required
 from logic.s3_storage import public_object_url, s3_bucket_name, upload_file_to_s3
 from logic.request_payload import merged_payload
 from logic.sql_validators import validate_city_ids_csv
+from logic.sql_errors import log_handler_error
 
 class addQuestion(Resource):
     method_decorators = [token_required]
@@ -25,7 +26,8 @@ class addQuestion(Resource):
             resultsPublic = merged_payload()['resultsPublic']
         except Exception as e:
             # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not cityID or not qText or not endDate or not srbv or not resultsPublic or not details:
             return {'error': 'empty post variables'}, 400
         cityID = [int(x) for x in cityID.split(',')]
@@ -42,7 +44,8 @@ class addQuestion(Resource):
             cursor.executemany(query, queryData)
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500 
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500 
         conn.close() 
         return {'rows affected': cursor.rowcount,
                 'message': 'added succesfully'}, 200
@@ -61,7 +64,8 @@ class getQuestions(Resource):
             res = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         for idx, row in enumerate(res):
             created = row.get("creationdate") or row.get("creationDate") or ""
@@ -77,7 +81,8 @@ class getQuestionCities(Resource):
             qID = merged_payload()['qID']
         except Exception as e:
             # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not qID:
             return {'error': 'empty post variables'}, 400
         conn = DB.connection.get_connection()
@@ -100,7 +105,8 @@ class getQuestionCities(Resource):
             res = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         for idx, row in enumerate(res):
             created = row.get("creationdate") or row.get("creationDate") or ""
             ended = row.get("enddate") or row.get("endDate") or ""
@@ -122,7 +128,8 @@ class questionVotesFiltered(Resource):
             gender = merged_payload()['gender']
         except Exception as e:
             # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not qID:
             return {'error': 'empty post variables'}, 400
 
@@ -140,7 +147,8 @@ class questionVotesFiltered(Resource):
             )
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         for result in cursor.stored_results():
             res = result.fetchall()
         
@@ -153,7 +161,8 @@ class deleteQuestion(Resource):
             qID = merged_payload()['qID']
         except Exception as e:
             #print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not qID:
             return {'error': 'empty post variables'}, 400
         conn = DB.connection.get_connection()
@@ -166,7 +175,8 @@ class deleteQuestion(Resource):
             , {'qID':qID})
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         conn.close()
         return {'rows affected': cursor.rowcount,
                 'message': 'deleted'}, 200

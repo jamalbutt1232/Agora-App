@@ -63,7 +63,8 @@ class getAllQuestions(Resource):
         try:
             userID = merged_payload()["userID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not userID:
             return {"error": "empty post variables"}, 400
 
@@ -100,7 +101,8 @@ class getQuestionByCity(Resource):
         try:
             cityID = merged_payload()["cityID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not cityID:
             return {"error": "empty post variables"}, 400
         try:
@@ -111,7 +113,8 @@ class getQuestionByCity(Resource):
         try:
             user_id = decode_citizen_user_id()
         except Exception as e:
-            return {"error": "invalid token", "exception": str(e)}, 403
+            log_handler_error(e)
+            return {"error": "invalid token"}, 403
 
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
@@ -150,7 +153,8 @@ class voteOnQuestion(Resource):
             userID = merged_payload()["userID"]
             vote = merged_payload()["vote"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
 
         if qID is None or userID is None or vote is None:
             return {"error": "empty post variables"}, 400
@@ -163,7 +167,8 @@ class voteOnQuestion(Resource):
             userID = int(userID)
             vote = int(vote)
         except Exception as e:
-            return {"error": "invalid post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "invalid post variables"}, 400
 
         if vote not in [0, 1]:
             return {"error": "invalid vote value"}, 400
@@ -220,7 +225,8 @@ class getQuestionVotes(Resource):
         try:
             qID = merged_payload()["qID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not qID:
             return {"error": "empty post variables"}, 400
         try:

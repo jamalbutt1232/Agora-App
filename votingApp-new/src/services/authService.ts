@@ -1,5 +1,9 @@
 import { apiClient } from "./apiClient";
 import { apiRoutes } from "../constants/apiRoutes";
+import {
+  LOGIN_FAILED_MESSAGE,
+  PASSWORD_RESET_NOT_FOUND_MESSAGE,
+} from "../constants/authMessages";
 
 export type CitizenLoginSuccess = {
   token: string;
@@ -90,15 +94,12 @@ export async function citizenLogin(
     throw new Error("Risposta non valida dal server.");
   }
 
-  if (data.error != null) {
-    throw new Error(
-      typeof data.error === "string" ? data.error : JSON.stringify(data.error),
-    );
+  if (status === 401 || data.error != null) {
+    throw new Error(LOGIN_FAILED_MESSAGE);
   }
 
   if (status !== 200) {
-    const err = data as CitizenLoginErrorBody;
-    throw new Error(err.error ?? `Errore HTTP ${status}`);
+    throw new Error(LOGIN_FAILED_MESSAGE);
   }
 
   if (
@@ -346,25 +347,15 @@ export async function citizenRequestPasswordReset(email: string): Promise<void> 
   );
 
   if (!isRecord(data)) {
-    throw new Error("Risposta non valida dal server.");
+    throw new Error("password_reset_request_failed");
   }
 
-  if (data.error != null) {
-    const errStr =
-      typeof data.error === "string" ? data.error : JSON.stringify(data.error);
-    if (data.exception != null) {
-      const exStr =
-        typeof data.exception === "string"
-          ? data.exception
-          : JSON.stringify(data.exception);
-      throw new Error(`${errStr}: ${exStr}`);
-    }
-    throw new Error(errStr);
+  if (status === 404) {
+    throw new Error(PASSWORD_RESET_NOT_FOUND_MESSAGE);
   }
 
-  if (status < 200 || status >= 300) {
-    const err = data as CitizenLoginErrorBody;
-    throw new Error(err.error ?? `Errore HTTP ${status}`);
+  if (status < 200 || status >= 300 || data.error != null) {
+    throw new Error("password_reset_request_failed");
   }
 }
 

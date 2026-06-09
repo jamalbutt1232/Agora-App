@@ -4,6 +4,7 @@ from flask_restful import Resource
 from logic.db import DB
 from logic.jwt_auth import token_required
 from logic.request_payload import merged_payload
+from logic.sql_errors import log_handler_error
 
 
 class addFavouritePublicFigure(Resource):
@@ -14,7 +15,8 @@ class addFavouritePublicFigure(Resource):
             pfID = merged_payload()["pfID"]
             UsID = merged_payload()["userID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not pfID or not UsID:
             return {"error": "empty post variables"}, 400
 
@@ -31,7 +33,8 @@ class addFavouritePublicFigure(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         return {"message": "inserted"}, 200
 
 
@@ -43,7 +46,8 @@ class removeFavouritePublicFigure(Resource):
             pfID = merged_payload()["pfID"]
             UsID = merged_payload()["userID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not pfID or not UsID:
             return {"error": "empty post variables"}, 400
 
@@ -60,7 +64,8 @@ class removeFavouritePublicFigure(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         return {"message": "inserted"}, 200
 
 
@@ -71,7 +76,8 @@ class getFavPublicFigure(Resource):
         try:
             userID = merged_payload()["userID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not userID:
             return {"error": "empty post variables"}, 400
         query = """
@@ -91,7 +97,8 @@ class getFavPublicFigure(Resource):
             ret = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         for idx, row in enumerate(ret):
             ret[idx]["isLiked"] = row["answer"] is True
             ret[idx]["isDisliked"] = row["answer"] is False

@@ -10,6 +10,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { ErrorState } from "@/components/common/state-messages";
 import {
+  LOGIN_FAILED_TITLE,
+} from "@/lib/constants/auth-messages";
+import { ApiError } from "@/lib/api/client";
+import {
   adminLoginSchema,
   politicianLoginSchema,
   type AdminLoginFormValues,
@@ -47,7 +51,11 @@ export function LoginForm({
       await onSubmit(values);
       router.push(redirectTo);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Login failed");
+      if (e instanceof ApiError) {
+        setError(e.message);
+      } else {
+        setError("Login failed");
+      }
     }
   }
 
@@ -57,7 +65,9 @@ export function LoginForm({
     <Card>
       <form onSubmit={handleSubmit(handleLogin)}>
         <CardContent className="space-y-4 pt-6">
-          {error ? <ErrorState message={error} /> : null}
+          {error ? (
+            <ErrorState title={LOGIN_FAILED_TITLE} message={error} />
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>
             <Input id="email" type="email" {...register("email")} />

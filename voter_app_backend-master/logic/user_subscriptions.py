@@ -6,6 +6,7 @@ from logic.app_config import stripe_secret_key
 from logic.db import DB
 from logic.jwt_auth import token_required, verify_ownership
 from logic.request_payload import merged_payload
+from logic.sql_errors import log_handler_error
 
 _sk = stripe_secret_key()
 if _sk:
@@ -19,7 +20,8 @@ class getSubscriptions(Resource):
         try:
             userID = merged_payload()["userID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not userID:
             return {"error": "empty post  variables"}, 400
         conn = DB.connection.get_connection()
@@ -35,7 +37,8 @@ class getSubscriptions(Resource):
             ret = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         conn.close()
         for idx, row in enumerate(ret):
             ret[idx]["subscriptionStart"] = str(ret[idx]["subscriptionStart"])
@@ -53,7 +56,8 @@ class cancelSubscription(Resource):
             userID = merged_payload()["userID"]
             subscriptionID = merged_payload()["subscriptionID"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not userID:
             return {"error": "empty post  variables"}, 400
 
@@ -71,7 +75,8 @@ class cancelSubscription(Resource):
             ret = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         if len(ret) != 1:
             return {"error": "subscription not found"}
 
@@ -91,7 +96,8 @@ class cancelSubscription(Resource):
             )
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         return {"message": "Deleted subscription", "rowseffected": ret}, 200
 
 

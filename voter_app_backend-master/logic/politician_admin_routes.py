@@ -16,6 +16,7 @@ from logic.politician_service import (
     serialize_politician_row,
 )
 from logic.request_payload import merged_payload
+from logic.sql_errors import log_handler_error
 
 
 def _load_application(cursor, application_id: int) -> dict | None:
@@ -62,7 +63,7 @@ class AdminPoliticianApplicationsList(Resource):
         if status_filter and status_filter != "all":
             query += " AND accountStatus = %(status)s"
             params["status"] = status_filter
-        if payment_filter in ("paid", "unpaid"):
+        if payment_filter in ("paid", "unpaid", "failed"):
             query += " AND paymentStatus = %(paymentStatus)s"
             params["paymentStatus"] = payment_filter
         if search:
@@ -78,7 +79,8 @@ class AdminPoliticianApplicationsList(Resource):
             rows = cursor.fetchall() or []
         except Exception as exc:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(exc)}, 500
+            log_handler_error(exc)
+            return {"error": "SQL query fail"}, 500
 
         conn.close()
         return jsonify([serialize_politician_row(row) for row in rows])
@@ -120,10 +122,12 @@ class _AdminDecisionBase(Resource):
             conn.commit()
         except ValueError as exc:
             conn.close()
+            log_handler_error(exc)
             return {"error": str(exc)}, 400
         except Exception as exc:
             conn.close()
-            return {"error": "decision failed", "exception": str(exc)}, 500
+            log_handler_error(exc)
+            return {"error": "decision failed"}, 500
 
         detail = _application_detail(cursor, int(application_id))
         conn.close()
@@ -359,7 +363,8 @@ class AdminMarkPaidApplication(Resource):
             conn.commit()
         except Exception as exc:
             conn.close()
-            return {"error": "mark paid failed", "exception": str(exc)}, 500
+            log_handler_error(exc)
+            return {"error": "mark paid failed"}, 500
 
         detail = _application_detail(cursor, pid)
         conn.close()

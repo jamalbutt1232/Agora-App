@@ -14,7 +14,7 @@ export type PoliticianVerificationStatus =
   | "changes_requested";
 
 /** Stripe participation fee state (`politicianAccount.paymentStatus`). */
-export type PoliticianPaymentStatus = "unpaid" | "paid";
+export type PoliticianPaymentStatus = "unpaid" | "paid" | "failed";
 
 export type PoliticianApplication = {
   id: number;
@@ -27,6 +27,7 @@ export type PoliticianApplication = {
   officialSourceUrl?: string | null;
   status: PoliticianVerificationStatus;
   paymentStatus: PoliticianPaymentStatus;
+  paidAt?: string | null;
   submittedAt: string;
   decisionAt?: string | null;
   internalNotes?: string | null;

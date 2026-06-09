@@ -119,7 +119,7 @@ class getPublicFigure(Resource):
 
         except Exception as e:
 
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
 
         if not userID:
 
@@ -192,7 +192,7 @@ class getPublicFigureDetail(Resource):
 
         except Exception as e:
 
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
 
         if not pfID:
 
@@ -260,7 +260,7 @@ class getVotedThisWeekPublicFigure(Resource):
 
         except Exception as e:
 
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
 
         if not userID:
 
@@ -324,7 +324,7 @@ class getNotvotedThisWeek(Resource):
 
         except Exception as e:
 
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            return {"error": "incorrect post variables"}, 400
 
         if not user_id:
 

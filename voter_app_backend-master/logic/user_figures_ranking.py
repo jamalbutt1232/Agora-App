@@ -4,6 +4,7 @@ from flask_restful import Resource
 from logic.db import DB
 from logic.jwt_auth import token_required
 from logic.request_payload import merged_payload
+from logic.sql_errors import log_handler_error
 
 
 class mostGoldenLikes(Resource):
@@ -28,7 +29,8 @@ class mostGoldenLikes(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         return ret, 200
 
 
@@ -39,7 +41,8 @@ class mostLikedDisliked(Resource):
         try:
             limit = int(merged_payload()["limit"])
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not limit:
             return {"error": "empty post variables"}, 400
 
@@ -75,7 +78,8 @@ class mostLikedDisliked(Resource):
             results2 = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         conn.close()
         for _i in range(0, limit, 1):
             try:
@@ -95,7 +99,8 @@ class likesDislikesRanking(Resource):
         try:
             pfID = int(merged_payload()["pfID"])
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not pfID:
             return {"error": "empty post variables"}, 400
 
@@ -134,6 +139,7 @@ class likesDislikesRanking(Resource):
             results2 = cursor.fetchall()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
         conn.close()
         return [results, results2], 200

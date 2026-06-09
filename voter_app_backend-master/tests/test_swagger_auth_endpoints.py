@@ -201,7 +201,8 @@ class TestAuthSignupVerifyLogin:
 class TestAuthPasswordReset:
     def test_request_reset_unknown_email(self, client, require_db):
         r = form_post(client, "/auth/requestReset", {"email": "nobody@example.com"})
-        assert_safe_api_response(r, allowed_status=(401,))
+        data = assert_safe_api_response(r, allowed_status=(404,))
+        assert data.get("error") == "No account exists with this email."
 
     def test_request_reset_known_email(
         self, app, client, require_db, verified_test_user

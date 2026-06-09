@@ -1,3 +1,5 @@
+import logging
+
 from flask import Flask, request, jsonify, Response, json, Blueprint
 from flask_restful import Api, Resource
 from flask_bcrypt import Bcrypt
@@ -12,6 +14,18 @@ from flask_mail import Mail,  Message
 import secrets
 
 from logic.app_config import apply_flask_config, jwt_secret
+from logic.login_security import (
+    invalid_credentials_response,
+    run_dummy_password_check,
+)
+from logic.password_reset import (
+    RATE_LIMIT_ERROR,
+    RATE_LIMIT_UNAVAILABLE_ERROR,
+    get_client_ip,
+    password_reset_not_found_response,
+    password_reset_success_response,
+    safe_check_password_reset_rate_limit,
+)
 from logic.geo_public import register_geo_public_routes
 from logic.google_auth import (
     GoogleTokenError,
@@ -20,7 +34,9 @@ from logic.google_auth import (
 )
 from logic.jwt_auth import decode_citizen_user_id, token_required
 from logic.request_payload import merged_payload
+from logic.sql_errors import log_handler_error
 
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 apply_flask_config(app)
@@ -90,7 +106,8 @@ class signUp(Resource):
             cID = merged_payload()["cID"]
             password = merged_payload()["pass"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
 
         gender_in = (merged_payload().get("gender") or "").strip()
         gender_db = gender_in if gender_in else "U"
@@ -166,7 +183,8 @@ class signUp(Resource):
             conn.commit()
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
 
         try:
             if _skip_smtp_email():
@@ -187,7 +205,8 @@ class signUp(Resource):
             except Exception:
                 pass
             conn.close()
-            return {"error": "Email send failed", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "Email send failed"}, 500
 
         conn.close()
         return {"rows affected": cursor.rowcount}, 200
@@ -200,7 +219,8 @@ class verify(Resource):
             # print(merged_payload())
         except Exception as e:
             # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not email or not vCode:
             return {'error': 'empty post variables'}, 400
 
@@ -218,7 +238,8 @@ class verify(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
 
         return {'rows affected': cursor.rowcount}, 200
 
@@ -230,7 +251,8 @@ class login(Resource):
             password = merged_payload()['pass']
         except Exception as e:
             # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not email or not password:
             return {'error': 'empty post variables'}, 400
 
@@ -239,98 +261,141 @@ class login(Resource):
         try:
             cursor.execute(
                 """
-                select userID, passwordHash, Uname, gender, cityID, age,
-                       verified, premiumUser, picture from users where email = %(email)s
+                SELECT userID, passwordHash, Uname, gender, cityID, age,
+                       verified, premiumUser, picture
+                FROM users WHERE email = %(email)s
                 """,
                 {"email": email},
             )
+            ret = cursor.fetchall()
         except Exception as e:
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
+        finally:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
 
-        ret = cursor.fetchall()
         if cursor.rowcount != 1:
-            conn.close()
-            return {'error': 'email not found'}, 401
+            logger.warning("Citizen login failed: unknown email")
+            run_dummy_password_check(bcrypt.check_password_hash, password)
+            return invalid_credentials_response()
 
-        if not bcrypt.check_password_hash(ret[0]['passwordHash'], password):
-            conn.close()
-            return {'error': 'incorrect password'}, 401
+        row = ret[0]
+        try:
+            password_ok = bcrypt.check_password_hash(row["passwordHash"], password)
+        except ValueError:
+            logger.warning(
+                "Citizen login failed: invalid password hash for userID=%s",
+                row.get("userID"),
+            )
+            password_ok = False
 
-        if ret[0]['verified'] == 0:
-            conn.close()
-            return {'error': 'user not verified'}, 401
+        if not password_ok:
+            logger.warning(
+                "Citizen login failed: wrong password for userID=%s",
+                row.get("userID"),
+            )
+            return invalid_credentials_response()
 
-        token = jwt.encode(
-            {'userID': ret[0]['userID']}, jwt_secret(), algorithm='HS256')
-        token_str = token if isinstance(token, str) else token.decode('UTF-8')
-        conn.close()
-        pic = (ret[0].get('picture') or '').strip() or None
+        if row["verified"] == 0:
+            logger.warning(
+                "Citizen login failed: account not verified for userID=%s",
+                row.get("userID"),
+            )
+            return invalid_credentials_response()
+
+        token = jwt.encode({"userID": row["userID"]}, jwt_secret(), algorithm="HS256")
+        token_str = token if isinstance(token, str) else token.decode("UTF-8")
+        pic = (row.get("picture") or "").strip() or None
         return jsonify({
-            'token': token_str,
-            'uName': ret[0]['Uname'],
-            'gender': ret[0]['gender'],
-            'cityID': ret[0]['cityID'],
-            'age': ret[0]['age'],
-            'premiumUser': ret[0]['premiumUser'],
-            'userID': ret[0]['userID'],
-            'picture': pic,
+            "token": token_str,
+            "uName": row["Uname"],
+            "gender": row["gender"],
+            "cityID": row["cityID"],
+            "age": row["age"],
+            "premiumUser": row["premiumUser"],
+            "userID": row["userID"],
+            "picture": pic,
         })
 
 class requestReset(Resource):
     def post(self):
         try:
-            email = merged_payload()['email']
-            
+            email = (merged_payload().get("email") or "").strip().lower()
         except Exception as e:
-            # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
         if not email:
-            return {'error': 'empty post variables'}, 400
+            return {"error": "empty post variables"}, 400
+
+        allowed, rate_reason, limiter_failed = safe_check_password_reset_rate_limit(
+            email
+        )
+        if limiter_failed:
+            return {"error": RATE_LIMIT_UNAVAILABLE_ERROR}, 500
+        if not allowed:
+            logger.warning(
+                "Password reset rate limited (%s) ip=%s email=%s",
+                rate_reason,
+                get_client_ip(),
+                email,
+            )
+            return {"error": RATE_LIMIT_ERROR}, 429
+
+        logger.info("Password reset attempt ip=%s email=%s", get_client_ip(), email)
 
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
             cursor.execute(
-                """
-                select userID, passwordHash, Uname, gender, cityID, age,
-                       verified, premiumUser, picture from users where email = %(email)s
-                """,
+                "SELECT userID FROM users WHERE email = %(email)s",
                 {"email": email},
             )
+            row = cursor.fetchone()
         except Exception as e:
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
+        finally:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
 
-        ret = cursor.fetchall()
-        if cursor.rowcount != 1:
-            conn.close()
-            return {'error': 'email not found'}, 401
+        if not row:
+            logger.info("Password reset: no account for email=%s", email)
+            return password_reset_not_found_response()
 
-        # prep query
-        # seed(datetime.now())
-        vCode = randint(100000, 999999)
-        query = 'update users set vCode = %(vCode)s where email = %(email)s'
-        # print(query)
+        v_code = randint(100000, 999999)
+        conn = DB.connection.get_connection()
+        cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute(query, {'vCode':vCode, 'email':email})
+            cursor.execute(
+                "UPDATE users SET vCode = %(vCode)s WHERE email = %(email)s",
+                {"vCode": v_code, "email": email},
+            )
+            conn.commit()
         except Exception as e:
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
+        finally:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
-        conn.close()
+
         try:
             if _skip_smtp_email():
-                print(f"[requestReset] SKIP_SIGNUP_EMAIL — vCode for {email}: {vCode}")
+                print(f"[requestReset] SKIP_SIGNUP_EMAIL — vCode for {email}: {v_code}")
             else:
                 mail.send_message(
                     "Reset code for AGORA",
                     sender=app.config["MAIL_USERNAME"],
                     recipients=[email],
-                    body=f"code = {vCode}",
+                    body=f"code = {v_code}",
                 )
         except Exception as e:
-            return {"error": "Email send failed", "exception": str(e)}, 500
-        return {"message": "Reset code sent"}, 200
+            log_handler_error(e)
+            logger.warning(
+                "Password reset email delivery failed for userID=%s",
+                row.get("userID"),
+            )
+            return {"error": "unable to send reset code"}, 500
+
+        logger.info("Password reset code sent for userID=%s", row.get("userID"))
+        return password_reset_success_response()
 
 
 class resetPassword(Resource):
@@ -341,7 +406,8 @@ class resetPassword(Resource):
             newPassword = merged_payload()['password']
         except Exception as e:
             # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not email or not vCode or not newPassword:
             return {'error': 'empty post variables'}, 400
         
@@ -365,7 +431,8 @@ class resetPassword(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         
 
         if rc!= 1:
@@ -422,6 +489,7 @@ class googleAuth(Resource):
         try:
             google_user = verify_google_id_token(str(id_token_raw))
         except GoogleTokenError as exc:
+            log_handler_error(exc)
             return {"error": exc.message}, exc.status_code
 
         conn = DB.connection.get_connection()
@@ -482,7 +550,8 @@ class googleAuth(Resource):
             return jsonify(session_payload_from_row(row, token_str))
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
 
 
 class completeGoogleProfile(Resource):
@@ -551,12 +620,17 @@ class completeGoogleProfile(Resource):
             row = _fetch_user_by_id(cursor, user_id)
             conn.close()
             if not row:
-                return {"error": "user not found"}, 404
+                logger.warning(
+                    "completeGoogleProfile: user missing after update userID=%s",
+                    user_id,
+                )
+                return {"error": "unauthorized"}, 401
             token_str = _issue_citizen_jwt(user_id)
             return jsonify(session_payload_from_row(row, token_str))
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
 
 
 api.add_resource(signUp, '/auth/signup')

@@ -15,6 +15,7 @@ from logic.r2_uploads import (
     request_public_api_base_url,
 )
 from logic.s3_storage import public_object_url, s3_bucket_name, upload_file_to_s3
+from logic.sql_errors import log_handler_error
 
 
 def _picture_url_from_payload(
@@ -32,7 +33,7 @@ def _picture_url_from_payload(
     if pic_raw.startswith("http://") or pic_raw.startswith("https://"):
         if not is_allowed_public_picture_url(pic_raw, api_base_override):
             return None, (
-                {"error": "invalid picture URL", "exception": "URL must use configured R2 public base"},
+                {"error": "invalid picture URL"},
                 400,
             )
         return (
@@ -54,7 +55,8 @@ class changeDetails(Resource):
             cID = merged_payload()["cID"]
             age = merged_payload()["age"]
         except Exception as e:
-            return {"error": "incorrect post variables", "exception": str(e)}, 400
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
 
         if not uName or not email or not gender or not age or not cID:
             return {"error": "empty post variables"}, 400
@@ -115,7 +117,8 @@ class changeDetails(Resource):
                         user_id = decode_citizen_user_id()
                     except Exception as exc:
                         conn.close()
-                        return {"error": "invalid token", "exception": str(exc)}, 403
+                        log_handler_error(exc)
+                        return {"error": "invalid token"}, 403
                     try:
                         im = Image.open(BytesIO(base64.b64decode(pic_raw)))
                         in_mem_file = BytesIO()
@@ -135,7 +138,8 @@ class changeDetails(Resource):
                         )
                     except Exception as exc:
                         conn.close()
-                        return {"error": "picture upload failed", "exception": str(exc)}, 400
+                        log_handler_error(exc)
+                        return {"error": "picture upload failed"}, 400
             conn.commit()
             if not remove_pic:
                 saved_picture = picture_url
@@ -149,7 +153,8 @@ class changeDetails(Resource):
                     saved_picture = str(row["picture"]).strip() or None
         except Exception as e:
             conn.close()
-            return {"error": "SQL query fail", "exception": str(e)}, 500
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
 
         conn.close()
         if remove_pic:

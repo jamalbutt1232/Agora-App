@@ -87,7 +87,7 @@ export default {
     instruction: "Enter your email address.",
     fieldEmailRequired: "Please enter your email",
     fieldEmailInvalid: "Invalid email",
-    successBody: "A reset code has been sent to your email address.",
+    successBody: "A reset code has been sent to your email.",
     hasCodePrompt: "Already have a code? ",
     hasCodeFull: "Already have a reset code? ",
     continue: "CONTINUE",
@@ -442,7 +442,7 @@ export default {
       emailNotFound: "No user found with that email.",
       wrongPassword: "Incorrect password.",
       emailExists: "This email address is already in use.",
-      authFailed: "Authentication failed.",
+      authFailed: "Unable to sign in with the provided credentials.",
     },
     signup: {
       duplicateEmail: "This email address is already in use.",
@@ -473,7 +473,7 @@ export default {
       sqlFail: "Verification failed. Please try again later.",
     },
     passwordRequest: {
-      emailNotFound: "This email does not exist.",
+      emailNotFound: "No account exists with this email.",
       emailSendFailed:
         "Could not send email. Check server configuration or try again.",
       sqlFail: "Server error while processing the request.",

@@ -45,13 +45,13 @@ describe("authService", () => {
     expect(session.email).toBe("mario@example.com");
   });
 
-  it("citizenLogin throws on error body", async () => {
+  it("citizenLogin throws safe message on auth failure", async () => {
     postMock.mockResolvedValue({
       status: 401,
-      data: { error: "incorrect password" },
+      data: { error: "invalid credentials" },
     });
     await expect(citizenLogin("a@b.com", "bad")).rejects.toThrow(
-      "incorrect password",
+      "Unable to sign in with the provided credentials.",
     );
   });
 
@@ -131,11 +131,24 @@ describe("authService", () => {
   });
 
   it("citizenRequestPasswordReset sends email", async () => {
-    postMock.mockResolvedValue({ status: 200, data: {} });
+    postMock.mockResolvedValue({
+      status: 200,
+      data: { message: "A reset code has been sent to your email." },
+    });
     await citizenRequestPasswordReset("user@example.com");
     const [path, body] = postMock.mock.calls[0]!;
     expect(path).toContain("requestReset");
     expect(String(body)).toContain("email=user%40example.com");
+  });
+
+  it("citizenRequestPasswordReset maps unknown email to safe message", async () => {
+    postMock.mockResolvedValue({
+      status: 404,
+      data: { error: "No account exists with this email." },
+    });
+    await expect(citizenRequestPasswordReset("missing@example.com")).rejects.toThrow(
+      "No account exists with this email.",
+    );
   });
 
   it("citizenResetPassword sends email vCode password", async () => {

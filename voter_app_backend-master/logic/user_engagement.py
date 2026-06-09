@@ -10,6 +10,7 @@ from logic.db import DB
 from logic.jwt_auth import token_required, verify_ownership
 from logic.s3_storage import public_object_url, s3_bucket_name, upload_file_to_s3
 from logic.request_payload import merged_payload
+from logic.sql_errors import log_handler_error
 
 class suggestFigure(Resource):
     method_decorators = [token_required]
@@ -22,7 +23,8 @@ class suggestFigure(Resource):
             cityID = merged_payload()['cityID']
         except Exception as e:
            # print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
 
         if not Fname or not pic or not designation or not cityID:
             return {'error': 'empty post variables'}, 400
@@ -56,7 +58,8 @@ class suggestFigure(Resource):
             )
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         return {'message':'inserted'}, 200
 
 class addComplaint(Resource):
@@ -67,8 +70,8 @@ class addComplaint(Resource):
             userID = merged_payload()['userID']
             complaintText = merged_payload()['cText']
         except Exception as e:
-            print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not figureID or not userID or not complaintText:
             return {'error': 'empty post variables'}, 400
 
@@ -85,7 +88,8 @@ class addComplaint(Resource):
             conn.close()
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         return {'message':'inserted'}, 200
 
 
@@ -96,7 +100,8 @@ class getDBstats(Resource):
             cityID = merged_payload()['cityID']
         except Exception as e:
             #print(e)
-            return {'error': 'incorrect post variables', 'exception': str(e)}, 400
+            log_handler_error(e)
+            return {'error': 'incorrect post variables'}, 400
         if not cityID:
             return {'error': 'empty post variables'}, 400
 
@@ -136,7 +141,8 @@ class getDBstats(Resource):
 
         except Exception as e:
             conn.close()
-            return {'error': 'SQL query fail', 'exception': str(e)}, 500
+            log_handler_error(e)
+            return {'error': 'SQL query fail'}, 500
         return {'qCount_city': qCount_city, 'qCount_all':qCount_all, 'dailyVotes':dailyVotes, 'pfCount': pfCount}, 200
 
 

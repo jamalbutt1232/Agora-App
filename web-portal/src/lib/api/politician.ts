@@ -10,7 +10,7 @@ import type {
 import type { PoliticianApplicationDetail } from "@/types/admin";
 import { normalizePaymentStatus } from "@/lib/constants/payment-status";
 import type { PoliticianPaymentStatus } from "@/types/politician";
-import { apiFormPost, apiGet, apiJson } from "./client";
+import { ApiError, apiFormPost, apiGet, apiJson } from "./client";
 
 function mapApplication<T extends { paymentStatus?: string | PoliticianPaymentStatus }>(
   row: T,
@@ -33,6 +33,7 @@ export async function politicianLogin(
 ): Promise<PoliticianSession> {
   return apiFormPost<PoliticianSession>("/politician/login", {
     body: { email, pass: password },
+    loginRequest: true,
   });
 }
 

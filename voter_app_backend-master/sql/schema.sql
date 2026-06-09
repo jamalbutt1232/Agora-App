@@ -215,6 +215,7 @@ create table politicianAccount (
     linkedUserID int,
     accountStatus varchar(32) not null default 'payment_pending',
     paymentStatus varchar(32) not null default 'unpaid',
+    paidAt timestamp null,
     stripeCustomerID varchar(255),
     stripePaymentIntentID varchar(255),
     stripeCheckoutSessionID varchar(255),

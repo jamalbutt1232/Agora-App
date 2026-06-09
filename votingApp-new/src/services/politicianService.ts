@@ -10,11 +10,30 @@ import type {
   PoliticianSignupResult,
 } from "../types/politician";
 
-function parseApiError(data: unknown, status: number): Error {
-  if (typeof data === "object" && data && "error" in data) {
-    return new Error(String((data as { error: string }).error));
+import { LOGIN_FAILED_MESSAGE } from "../constants/authMessages";
+
+export class PoliticianApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "PoliticianApiError";
+    this.status = status;
   }
-  return new Error(`Request failed (${status})`);
+}
+
+function parseApiError(data: unknown, status: number): PoliticianApiError {
+  if (typeof data === "object" && data && "error" in data) {
+    return new PoliticianApiError(String((data as { error: string }).error), status);
+  }
+  return new PoliticianApiError(`Request failed (${status})`, status);
+}
+
+export function isPoliticianAuthError(error: unknown): boolean {
+  return (
+    error instanceof PoliticianApiError &&
+    (error.status === 401 || error.status === 403)
+  );
 }
 
 /** Politician APIs use separate auth — do not send citizen JWT. */
@@ -79,6 +98,9 @@ export async function politicianLogin(
     },
   );
   if (status !== 200) {
+    if (status === 401) {
+      throw new PoliticianApiError(LOGIN_FAILED_MESSAGE, status);
+    }
     throw parseApiError(data, status);
   }
   const session = data as PoliticianSession;

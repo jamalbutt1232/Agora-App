@@ -12,7 +12,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import axios from "axios";
 
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
 import { AuthSelectField } from "../../components/auth/AuthSelectField";
@@ -27,8 +26,8 @@ import {
 } from "../../hooks/useGeoFromApi";
 import { useCompleteGoogleProfile } from "../../hooks/useAuth";
 import {
-  buildAuthNetworkFailureMessage,
-  getAuthNetworkFailureHint,
+  getApiErrorMessage,
+  resolveNetworkAlertMessage,
 } from "../../utils/errorHandler";
 import { validateClaimedAge } from "../../utils/dobSignup";
 import {
@@ -130,17 +129,12 @@ export function CompleteGoogleProfileScreen() {
         cityID: cityId,
       });
     } catch (unknownErr) {
-      if (axios.isAxiosError(unknownErr) && !unknownErr.response) {
-        const detail = unknownErr.message;
-        appAlert(
-          t("common.connectionFailed"),
-          buildAuthNetworkFailureMessage(detail, getAuthNetworkFailureHint()),
-        );
+      const networkMsg = resolveNetworkAlertMessage(unknownErr);
+      if (networkMsg) {
+        appAlert(t("common.connectionFailed"), networkMsg);
         return;
       }
-      const raw =
-        unknownErr instanceof Error ? unknownErr.message : String(unknownErr);
-      appAlert(t("common.errorTitle"), raw);
+      appAlert(t("common.errorTitle"), getApiErrorMessage(unknownErr));
     }
   }
 
