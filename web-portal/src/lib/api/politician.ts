@@ -10,7 +10,7 @@ import type {
 import type { PoliticianApplicationDetail } from "@/types/admin";
 import { normalizePaymentStatus } from "@/lib/constants/payment-status";
 import type { PoliticianPaymentStatus } from "@/types/politician";
-import { ApiError, apiFormPost, apiGet, apiJson } from "./client";
+import { apiFormPost, apiGet, apiJson } from "./client";
 
 function mapApplication<T extends { paymentStatus?: string | PoliticianPaymentStatus }>(
   row: T,
