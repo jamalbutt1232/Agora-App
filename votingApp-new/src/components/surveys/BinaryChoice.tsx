@@ -9,17 +9,28 @@ type Props = {
   value: BinaryAnswer;
   onChange: (v: BinaryAnswer) => void;
   disabled?: boolean;
+  lockedValue?: BinaryAnswer;
+  busy?: boolean;
 };
 
 /** Yes / No / Don't know → 1 / 0 / null */
-export function BinaryChoice({ value, onChange, disabled }: Props) {
+export function BinaryChoice({
+  value,
+  onChange,
+  disabled,
+  lockedValue,
+  busy = false,
+}: Props) {
   const { t } = useTranslation();
+  const yesLocked = lockedValue === 1;
+  const noLocked = lockedValue === 0;
+  const dontKnowLocked = lockedValue === null;
 
   return (
     <View className="gap-3">
       <View className="flex-row justify-around">
         <Pressable
-          disabled={disabled}
+          disabled={Boolean(disabled) || busy || yesLocked}
           onPress={() => onChange(1)}
           className="items-center active:opacity-85"
           accessibilityRole="button"
@@ -29,7 +40,7 @@ export function BinaryChoice({ value, onChange, disabled }: Props) {
             className="h-[72px] w-[72px] items-center justify-center rounded-full"
             style={{
               backgroundColor: value === 1 ? APP_PRIMARY : APP_SURFACE_LAVENDER,
-              opacity: disabled ? 0.5 : 1,
+              opacity: yesLocked ? 0.6 : disabled || busy ? 0.5 : 1,
             }}
           >
             <MaterialIcons
@@ -47,7 +58,7 @@ export function BinaryChoice({ value, onChange, disabled }: Props) {
         </Pressable>
 
         <Pressable
-          disabled={disabled}
+          disabled={Boolean(disabled) || busy || noLocked}
           onPress={() => onChange(0)}
           className="items-center active:opacity-85"
           accessibilityRole="button"
@@ -57,7 +68,7 @@ export function BinaryChoice({ value, onChange, disabled }: Props) {
             className="h-[72px] w-[72px] items-center justify-center rounded-full"
             style={{
               backgroundColor: value === 0 ? "#dc2626" : "#FEF2F2",
-              opacity: disabled ? 0.5 : 1,
+              opacity: noLocked ? 0.6 : disabled || busy ? 0.5 : 1,
             }}
           >
             <MaterialIcons
@@ -76,13 +87,13 @@ export function BinaryChoice({ value, onChange, disabled }: Props) {
       </View>
 
       <Pressable
-        disabled={disabled}
+        disabled={Boolean(disabled) || busy || dontKnowLocked}
         onPress={() => onChange(null)}
         className="items-center rounded-[12px] py-3 active:opacity-90"
         style={{
           backgroundColor:
             value === null ? `${APP_PRIMARY}14` : APP_SURFACE_LAVENDER,
-          opacity: disabled ? 0.5 : 1,
+          opacity: dontKnowLocked ? 0.6 : disabled || busy ? 0.5 : 1,
         }}
         accessibilityRole="button"
         accessibilityLabel={t("surveys.binary.dontKnow")}

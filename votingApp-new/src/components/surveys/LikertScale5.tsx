@@ -9,12 +9,20 @@ type Props = {
   value: Rating1to5 | null;
   onChange: (v: Rating1to5) => void;
   disabled?: boolean;
+  lockedValue?: Rating1to5 | null;
+  busy?: boolean;
 };
 
 const VALUES: Rating1to5[] = [1, 2, 3, 4, 5];
 
 /** Likert 1–5 — Strongly Disagree → Strongly Agree */
-export function LikertScale5({ value, onChange, disabled }: Props) {
+export function LikertScale5({
+  value,
+  onChange,
+  disabled,
+  lockedValue = null,
+  busy = false,
+}: Props) {
   const { t } = useTranslation();
 
   return (
@@ -23,15 +31,17 @@ export function LikertScale5({ value, onChange, disabled }: Props) {
         {VALUES.map((n) => {
           const selected = value === n;
           const tint = ratingColor(n);
+          const optionDisabled =
+            Boolean(disabled) || busy || lockedValue === n;
           return (
             <Pressable
               key={n}
-              disabled={disabled}
+              disabled={optionDisabled}
               onPress={() => onChange(n)}
               className="min-h-[44px] flex-1 items-center justify-center rounded-[10px] active:opacity-90"
               style={{
                 backgroundColor: selected ? tint : APP_SURFACE_LAVENDER,
-                opacity: disabled ? 0.5 : 1,
+                opacity: optionDisabled && lockedValue === n ? 0.6 : optionDisabled ? 0.5 : 1,
               }}
               accessibilityRole="button"
               accessibilityState={{ selected }}

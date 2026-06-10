@@ -46,6 +46,12 @@ import {
   publicFigureCurrentVote,
   publicFigureGoldenVote,
 } from "../../utils/publicFigureVoteState";
+import {
+  isSamePoliticianVote,
+  politicianDislikeDisabled,
+  politicianGoldenDisabled,
+  politicianLikeDisabled,
+} from "../../utils/voteUiState";
 
 type R = RouteProp<HomeStackParamList, "PublicFigureDetail">;
 
@@ -200,7 +206,17 @@ export function PublicFigureDetailScreen() {
     listRow?.goldenVoteUsed ??
     false;
   const voteBusy = voteMut.isPending;
-  const goldenDisabled = voteBusy || (goldenVoteUsed && !isGolden);
+  const likeDisabled = politicianLikeDisabled(currentVote, isGolden, voteBusy);
+  const dislikeDisabled = politicianDislikeDisabled(
+    currentVote,
+    isGolden,
+    voteBusy,
+  );
+  const goldenDisabled = politicianGoldenDisabled(
+    isGolden,
+    goldenVoteUsed,
+    voteBusy,
+  );
 
   const likeRanks = rankQ.data?.[0] ?? [];
   const dislikeRanks = rankQ.data?.[1] ?? [];
@@ -218,6 +234,9 @@ export function PublicFigureDetailScreen() {
 
   function castVote(vote: 0 | 1, goldenVote: 0 | 1) {
     if (voteBusy) return;
+    if (isSamePoliticianVote(vote, goldenVote, currentVote, isGolden)) {
+      return;
+    }
     if (goldenVote === 1 && goldenDisabled) {
       appAlert(
         t("common.errorTitle"),
@@ -315,13 +334,13 @@ export function PublicFigureDetailScreen() {
         <View className="gap-2.5 px-3 py-3">
           <Pressable
             onPress={() => castVote(1, 0)}
-            disabled={voteBusy}
+            disabled={likeDisabled}
             className="flex-row items-center justify-center rounded-[12px] border py-3 active:opacity-90"
             style={{
               borderColor: likeSelected ? APP_PRIMARY : `${APP_PRIMARY}35`,
               backgroundColor: likeSelected ? `${APP_PRIMARY}18` : APP_SURFACE_LAVENDER,
               borderWidth: likeSelected ? 2 : 1,
-              opacity: voteBusy ? 0.6 : 1,
+              opacity: likeDisabled ? 0.6 : 1,
             }}
           >
             <MaterialIcons name="thumb-up" size={22} color={APP_PRIMARY} />
@@ -334,13 +353,13 @@ export function PublicFigureDetailScreen() {
           </Pressable>
           <Pressable
             onPress={() => castVote(0, 0)}
-            disabled={voteBusy}
+            disabled={dislikeDisabled}
             className="flex-row items-center justify-center rounded-[12px] border py-3 active:opacity-90"
             style={{
               borderColor: dislikeSelected ? "#b91c1c" : "#fecaca",
               backgroundColor: dislikeSelected ? "#FEE2E2" : "#FEF2F2",
               borderWidth: dislikeSelected ? 2 : 1,
-              opacity: voteBusy ? 0.6 : 1,
+              opacity: dislikeDisabled ? 0.6 : 1,
             }}
           >
             <MaterialIcons name="thumb-down" size={22} color="#b91c1c" />

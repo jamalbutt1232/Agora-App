@@ -35,6 +35,10 @@ import {
 } from "../../services/questionService";
 import { isRemoteImageUri } from "../../utils/imageUri";
 import { questionRowId } from "../../utils/listKeys";
+import {
+  consultationOptionDisabled,
+  isSameConsultationVote,
+} from "../../utils/voteUiState";
 
 type R = RouteProp<HomeStackParamList, "QuestionDetail">;
 
@@ -159,6 +163,7 @@ export function QuestionDetailScreen() {
 
   function castVote(vote: 0 | 1) {
     if (!active || voteMut.isPending) return;
+    if (isSameConsultationVote(vote, currentAnswer)) return;
     setLocalAnswer(vote);
     voteMut.mutate({
       questionID: params.questionId,
@@ -167,6 +172,8 @@ export function QuestionDetailScreen() {
   }
 
   const voteBusy = voteMut.isPending;
+  const yesDisabled = consultationOptionDisabled(1, currentAnswer, active, voteBusy);
+  const noDisabled = consultationOptionDisabled(0, currentAnswer, active, voteBusy);
   const yesSelected = currentAnswer === 1;
   const noSelected = currentAnswer === 0;
   const yesShare =
@@ -227,9 +234,9 @@ export function QuestionDetailScreen() {
         ) : (
           <View className="flex-row justify-around px-3 py-6">
             <Pressable
-              disabled={!active || voteBusy}
+              disabled={yesDisabled}
               onPress={() => castVote(1)}
-              className={`items-center active:opacity-85 ${!active || voteBusy ? "opacity-60" : ""}`}
+              className={`items-center active:opacity-85 ${yesDisabled ? "opacity-60" : ""}`}
               accessibilityRole="button"
               accessibilityLabel={t("questionDetail.yes")}
             >
@@ -261,9 +268,9 @@ export function QuestionDetailScreen() {
             </Pressable>
 
             <Pressable
-              disabled={!active || voteBusy}
+              disabled={noDisabled}
               onPress={() => castVote(0)}
-              className={`items-center active:opacity-85 ${!active || voteBusy ? "opacity-60" : ""}`}
+              className={`items-center active:opacity-85 ${noDisabled ? "opacity-60" : ""}`}
               accessibilityRole="button"
               accessibilityLabel={t("questionDetail.no")}
             >

@@ -36,6 +36,10 @@ import {
 } from "../../types/surveyResponses";
 import { surveyRowId } from "../../utils/listKeys";
 import { surveyDisplayTitle } from "../../utils/surveyDisplay";
+import {
+  isSameBinaryVote,
+  isSameRatingVote,
+} from "../../utils/voteUiState";
 
 type R = RouteProp<HomeStackParamList, "SurveyDetail">;
 
@@ -115,6 +119,11 @@ export function SurveyDetailScreen() {
 
   const [rating, setRating] = useState<Rating1to5 | null>(initialRating);
   const [binary, setBinary] = useState<BinaryAnswer>(initialBinary);
+  const [committedRating, setCommittedRating] = useState<Rating1to5 | null>(
+    initialRating,
+  );
+  const [committedBinary, setCommittedBinary] =
+    useState<BinaryAnswer>(initialBinary);
   const [hasVoted, setHasVoted] = useState(params.userHasVoted);
 
   const active = useMemo(
@@ -135,23 +144,35 @@ export function SurveyDetailScreen() {
   }, [params.endDate, i18n.language]);
 
   const voteMut = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (payload: {
+      rating?: Rating1to5;
+      vote?: BinaryAnswer;
+    }) => {
       if (isScale) {
-        if (rating == null) throw new Error(t("surveys.selectRating"));
+        const nextRating = payload.rating ?? rating;
+        if (nextRating == null) throw new Error(t("surveys.selectRating"));
         return submitSurveyResponse({
           surveyId: params.surveyId,
           responseType,
-          rating,
+          rating: nextRating,
         });
       }
       return submitSurveyResponse({
         surveyId: params.surveyId,
         responseType: "BINARY_NULLABLE",
-        vote: binary,
+        vote: payload.vote ?? binary,
       });
     },
-    onSuccess: async () => {
+    onSuccess: async (_data, variables) => {
       setHasVoted(true);
+      if (variables.rating != null) {
+        setCommittedRating(variables.rating);
+        setRating(variables.rating);
+      }
+      if ("vote" in variables) {
+        setCommittedBinary(variables.vote ?? null);
+        setBinary(variables.vote ?? null);
+      }
       await qc.refetchQueries({ queryKey: ["surveys"] });
       appAlert(t("surveyDetail.voteOkTitle"), t("surveyDetail.voteOkBody"));
     },
@@ -165,7 +186,22 @@ export function SurveyDetailScreen() {
     },
   });
 
-  const canSubmit = active && !voteMut.isPending;
+  const canVote = active && !voteMut.isPending;
+  const voteBusy = voteMut.isPending;
+
+  function selectRating(next: Rating1to5) {
+    if (!canVote) return;
+    if (isSameRatingVote(next, committedRating)) return;
+    setRating(next);
+    voteMut.mutate({ rating: next });
+  }
+
+  function selectBinary(next: BinaryAnswer) {
+    if (!canVote) return;
+    if (isSameBinaryVote(next, committedBinary)) return;
+    setBinary(next);
+    voteMut.mutate({ vote: next });
+  }
   const question =
     params.questionText?.trim() || params.surveyText;
   const heroSubtitle = isScale
@@ -252,21 +288,27 @@ export function SurveyDetailScreen() {
               isLikert ? (
                 <LikertScale5
                   value={rating}
-                  onChange={setRating}
-                  disabled={!canSubmit}
+                  onChange={selectRating}
+                  disabled={!active}
+                  lockedValue={committedRating}
+                  busy={voteBusy}
                 />
               ) : (
                 <RatingScale5
                   value={rating}
-                  onChange={setRating}
-                  disabled={!canSubmit}
+                  onChange={selectRating}
+                  disabled={!active}
+                  lockedValue={committedRating}
+                  busy={voteBusy}
                 />
               )
             ) : (
               <BinaryChoice
                 value={binary}
-                onChange={setBinary}
-                disabled={!canSubmit}
+                onChange={selectBinary}
+                disabled={!active}
+                lockedValue={committedBinary}
+                busy={voteBusy}
               />
             )}
           </View>
@@ -281,24 +323,6 @@ export function SurveyDetailScreen() {
             <StatusBanner
               message={t("surveyDetail.alreadyVotedHint")}
               tone="info"
-            />
-          </View>
-        ) : null}
-        {canSubmit ? (
-          <View className="px-4 pb-4">
-            <PrimaryCta
-              label={
-                hasVoted && isScale
-                  ? t("surveys.changeRating")
-                  : isScale
-                    ? t("surveys.submitRating")
-                    : t("surveys.submitRating")
-              }
-              onPress={() => voteMut.mutate()}
-              loading={voteMut.isPending}
-              disabled={
-                isScale ? rating == null : false
-              }
             />
           </View>
         ) : null}
