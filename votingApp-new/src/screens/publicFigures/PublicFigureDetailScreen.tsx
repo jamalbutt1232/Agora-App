@@ -21,7 +21,7 @@ import {
 } from "../../components/politician/PoliticianBadges";
 import { SkeletonVoteCard } from "../../components/skeleton";
 import { ApprovalIndexCard } from "../../components/charts/ApprovalIndexCard";
-import { TrendLineChart } from "../../components/charts/TrendLineChart";
+import { TrendBarChart } from "../../components/charts/TrendBarChart";
 import { CardSectionHeader } from "../../components/ui/CardSectionHeader";
 import { DetailScreenLayout } from "../../components/ui/DetailScreenLayout";
 import { PrimaryCta } from "../../components/ui/PrimaryCta";
@@ -494,7 +494,12 @@ export function PublicFigureDetailScreen() {
                 message={trendErr}
               />
             ) : (
-              <TrendLineChart data={trendMerged} width={chartW} height={248} embedded />
+              <TrendBarChart
+                data={trendMerged}
+                width={chartW}
+                height={360}
+                embedded
+              />
             )}
           </View>
         </>

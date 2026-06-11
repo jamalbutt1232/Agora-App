@@ -17,7 +17,9 @@ $files = @(
     "views.sql",
     "procedures.sql",
     "triggers.sql",
-    "events.sql"
+    "events.sql",
+    "seed_local_admin.sql",
+    "stripe_integration.sql"
 )
 
 Write-Host "Dropping and recreating database $Database ..."
