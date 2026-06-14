@@ -5,11 +5,20 @@ import { colors } from "../constants/colors";
 import { fontFamily } from "../constants/fonts";
 import { AboutAgoraScreen } from "../screens/home/AboutAgoraScreen";
 import { ConsultationSearchScreen } from "../screens/home/ConsultationSearchScreen";
+import { ExpiringVotesScreen } from "../screens/home/ExpiringVotesScreen";
 import { GenericStubScreen } from "../screens/home/GenericStubScreen";
+import { NotificationPreferencesScreen } from "../screens/home/NotificationPreferencesScreen";
+import { DataExportScreen } from "../screens/home/DataExportScreen";
 import { EditProfileScreen } from "../screens/home/EditProfileScreen";
 import { HomeScreen } from "../screens/home/HomeScreen";
 import { PersonListScreen } from "../screens/home/PersonListScreen";
 import { PoliticianRequestScreen } from "../screens/home/PoliticianRequestScreen";
+import { PoliticianSubmitConsultationScreen } from "../screens/home/PoliticianSubmitConsultationScreen";
+import { PoliticianSubmitPollScreen } from "../screens/home/PoliticianSubmitPollScreen";
+import { RankingsScreen } from "../screens/home/RankingsScreen";
+import { FavouritesScreen } from "../screens/home/FavouritesScreen";
+import { PremiumScreen } from "../screens/home/PremiumScreen";
+import { PoliticianDashboardScreen } from "../screens/politician/PoliticianDashboardScreen";
 import { ProfileScreen } from "../screens/home/ProfileScreen";
 import { QuestionDetailScreen } from "../screens/home/QuestionDetailScreen";
 import { QuestionsListScreen } from "../screens/home/QuestionsListScreen";
@@ -91,6 +100,21 @@ export function HomeStackNavigator() {
       />
       <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: t("nav.profile") }} />
       <Stack.Screen
+        name="DataExport"
+        component={DataExportScreen}
+        options={{ title: t("dataExport.title") }}
+      />
+      <Stack.Screen
+        name="NotificationPreferences"
+        component={NotificationPreferencesScreen}
+        options={{ title: t("notifications.title") }}
+      />
+      <Stack.Screen
+        name="ExpiringVotes"
+        component={ExpiringVotesScreen}
+        options={{ title: t("drawer.scadenza") }}
+      />
+      <Stack.Screen
         name="EditProfile"
         component={EditProfileScreen}
         options={{ title: t("editProfile.title") }}
@@ -99,6 +123,36 @@ export function HomeStackNavigator() {
         name="PoliticianRequest"
         component={PoliticianRequestScreen}
         options={{ title: t("drawer.richiesta") }}
+      />
+      <Stack.Screen
+        name="PoliticianSubmitConsultation"
+        component={PoliticianSubmitConsultationScreen}
+        options={{ title: t("politicianSubmit.consultationNav") }}
+      />
+      <Stack.Screen
+        name="PoliticianSubmitPoll"
+        component={PoliticianSubmitPollScreen}
+        options={{ title: t("politicianSubmit.pollNav") }}
+      />
+      <Stack.Screen
+        name="PoliticianDashboard"
+        component={PoliticianDashboardScreen}
+        options={{ title: t("drawer.dashboard") }}
+      />
+      <Stack.Screen
+        name="Rankings"
+        component={RankingsScreen}
+        options={{ title: t("drawer.classifica") }}
+      />
+      <Stack.Screen
+        name="Favourites"
+        component={FavouritesScreen}
+        options={{ title: t("drawer.preferiti") }}
+      />
+      <Stack.Screen
+        name="Premium"
+        component={PremiumScreen}
+        options={{ title: t("drawer.premium") }}
       />
       <Stack.Screen
         name="Stub"

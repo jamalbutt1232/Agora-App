@@ -30,3 +30,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     }),
   setHydrated: (hydrated) => set({ hydrated }),
 }));
+
+export function getAuthToken(): string | null {
+  return useAuthStore.getState().session?.token ?? null;
+}

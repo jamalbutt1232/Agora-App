@@ -1,54 +1,95 @@
-# Link libc++_shared for NDK 27 native builds (worklets, reanimated, screens, etc.).
+# Windows: ensure native modules link libc++_shared (required for NDK 27 + New Architecture).
+# Expo SDK 54 pins NDK 26 via expo-build-properties; this script is a safety net when NDK 27
+# is picked up locally or prefabs omit the C++ runtime on Windows CMake builds.
 # See: https://github.com/software-mansion/react-native-reanimated/issues/9444
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 
-function Patch-CmakeFile($relativePath) {
-    $path = Join-Path $Root $relativePath
-    if (-not (Test-Path $path)) { return }
-    $content = Get-Content $path -Raw
-    if ($content -notmatch "target_link_libraries") { return }
-    if ($content -match "c\+\+_shared") { return }
+function Add-CxxSharedForLibrary {
+    param(
+        [string]$Content,
+        [string]$LibraryName
+    )
 
-    $updated = $content -replace "(\s+fbjni::fbjni\s*\r?\n)(\s*\))", "`$1  c++_shared`n`$2"
-    if ($updated -eq $content) {
-        $updated = $content -replace "(\s+ReactAndroid::jsi\s*\r?\n)(\s*\))", "`$1  c++_shared`n`$2"
+    if ($Content -match "c\+\+_shared") {
+        return $Content
     }
-    if ($updated -eq $content) {
-        $updated = $content -replace "(\s+reactnative\s*\r?\n)(\s*\))", "`$1          c++_shared`n`$2"
+    if ($Content -notmatch "add_library\($LibraryName\s") {
+        return $Content
     }
-    if ($updated -eq $content) {
-        $updated = $content -replace "(\s+android\s*\r?\n)(\s*\))", "`$1  c++_shared`n`$2"
+
+    $line = "target_link_libraries($LibraryName c++_shared)"
+    if ($Content -match [regex]::Escape($line)) {
+        return $Content
     }
-    if ($updated -eq $content) {
-        Write-Warning "patch-ndk-link: no fbjni/android anchor in $relativePath"
+
+    return ($Content.TrimEnd() + "`r`n`r`n# Added by scripts/patch-ndk-link.ps1 (Windows libc++ runtime)`r`n$line`r`n")
+}
+
+function Patch-CmakeFile {
+    param([string]$RelativePath)
+
+    $path = Join-Path $Root $RelativePath
+    if (-not (Test-Path $path)) {
+        Write-Host "patch-ndk-link: skip missing $RelativePath"
         return
     }
+
+    $content = Get-Content $path -Raw
+    if ($content -notmatch "target_link_libraries") {
+        Write-Host "patch-ndk-link: skip (no target_link_libraries) $RelativePath"
+        return
+    }
+    if ($content -match "c\+\+_shared") {
+        Write-Host "patch-ndk-link: already patched $RelativePath"
+        return
+    }
+
+    $updated = $content
+    if ($RelativePath -match "react-native-worklets") {
+        $updated = Add-CxxSharedForLibrary -Content $updated -LibraryName "worklets"
+    }
+    elseif ($RelativePath -match "react-native-reanimated") {
+        $updated = Add-CxxSharedForLibrary -Content $updated -LibraryName "reanimated"
+    }
+    else {
+        # Generic: append c++_shared to the first add_library SHARED target name we find.
+        if ($updated -match "add_library\((?<name>[A-Za-z0-9_]+)\s+SHARED") {
+            $name = $Matches["name"]
+            $updated = Add-CxxSharedForLibrary -Content $updated -LibraryName $name
+        }
+    }
+
+    if ($updated -eq $content) {
+        Write-Warning "patch-ndk-link: no changes applied to $RelativePath"
+        return
+    }
+
     Set-Content -Path $path -Value $updated -NoNewline
-    Write-Host "patch-ndk-link: updated $relativePath"
+    Write-Host "patch-ndk-link: updated $RelativePath"
 }
 
 $targets = @(
     "node_modules\react-native-worklets\android\CMakeLists.txt",
     "node_modules\react-native-reanimated\android\CMakeLists.txt",
     "node_modules\react-native-screens\android\CMakeLists.txt",
-    "node_modules\expo-modules-core\android\CMakeLists.txt",
     "node_modules\react-native-gesture-handler\android\src\main\jni\CMakeLists.txt"
 )
 
 foreach ($t in $targets) {
-    Patch-CmakeFile $t
+    Patch-CmakeFile -RelativePath $t
 }
 
-# Scan other native modules (picker, svg, etc.) that use ReactAndroid in CMake.
 Get-ChildItem -Path (Join-Path $Root "node_modules") -Recurse -Filter "CMakeLists.txt" -ErrorAction SilentlyContinue |
     ForEach-Object {
         $rel = $_.FullName.Substring($Root.Length + 1)
-        if ($targets -contains ($rel -replace '/', '\')) { return }
+        $normalized = $rel -replace '/', '\'
+        if ($targets -contains $normalized) { return }
+        if ($normalized -match '^node_modules\\react-native\\') { return }
         $raw = Get-Content $_.FullName -Raw -ErrorAction SilentlyContinue
         if ($null -eq $raw) { return }
         if ($raw -match "ReactAndroid" -and $raw -match "target_link_libraries" -and $raw -notmatch "c\+\+_shared") {
-            Patch-CmakeFile $rel
+            Patch-CmakeFile -RelativePath $rel
         }
     }

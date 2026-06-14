@@ -1,10 +1,17 @@
 import { appAlert } from "../../utils/appAlert";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useMemo, useState } from "react";
+import {
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from "@react-navigation/native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
+  AppState,
+  Linking,
   Pressable,
   ScrollView,
   Text,
@@ -13,6 +20,7 @@ import {
 } from "react-native";
 
 import { PoliticianRequestCard } from "../../components/politician/PoliticianRequestCard";
+import { PoliticianPaymentPanel } from "../../components/politician/PoliticianPaymentPanel";
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
 import { AuthSelectField } from "../../components/auth/AuthSelectField";
 import { AvatarImage } from "../../components/common/AvatarImage";
@@ -25,6 +33,19 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
+import {
+  createPoliticianCheckoutSession,
+  completePoliticianCheckoutSession,
+  fetchPoliticianPaymentStatus,
+  type PoliticianPaymentStatus,
+} from "../../services/politicianPaymentService";
+import {
+  devLogPoliticianPaymentReturn,
+  normalizePoliticianPaymentRouteParams,
+  paymentReturnKey,
+  setPendingPaymentApplicationId,
+  type PoliticianPaymentReturnParams,
+} from "../../services/politicianPaymentReturn";
 import {
   fetchMyPoliticianApplications,
   isPoliticianAuthError,
@@ -58,6 +79,7 @@ import {
   pickProfileImageFromLibrary,
   type PickedProfileImage,
 } from "../../utils/profileImagePicker";
+import type { HomeStackParamList } from "../../navigation/types";
 
 const TERRITORY_TYPES: PoliticianTerritoryType[] = [
   "municipality",
@@ -88,6 +110,8 @@ function statusMessageKey(
 
 export function PoliticianRequestScreen() {
   const { t } = useTranslation();
+  const route = useRoute<RouteProp<HomeStackParamList, "PoliticianRequest">>();
+  const navigation = useNavigation();
   const citizenEmail = useAuthStore((s) => s.session?.email?.trim().toLowerCase());
   const citizenUserId = useAuthStore((s) => s.session?.userId);
   const citizenToken = useAuthStore((s) => s.session?.token);
@@ -98,6 +122,31 @@ export function PoliticianRequestScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [payingId, setPayingId] = useState<number | null>(null);
+  const [paymentByAppId, setPaymentByAppId] = useState<
+    Record<number, PoliticianPaymentStatus>
+  >({});
+  const [paymentLoadingId, setPaymentLoadingId] = useState<number | null>(null);
+  const handledPaymentReturnRef = useRef<string | null>(null);
+  const processingPaymentReturnRef = useRef(false);
+
+  const paymentLabels = useMemo(
+    () => ({
+      pay: t("politicianRequest.payment.pay"),
+      paying: t("politicianRequest.payment.paying"),
+      paid: t("politicianRequest.payment.paid"),
+      failed: t("politicianRequest.payment.failed"),
+      pending: t("politicianRequest.payment.pending"),
+      cancelled: t("politicianRequest.payment.cancelled"),
+      cancelledTitle: t("politicianRequest.payment.cancelledTitle"),
+      successTitle: t("politicianRequest.payment.successTitle"),
+      successBody: t("politicianRequest.payment.successBody"),
+      unavailable: t("politicianRequest.payment.unavailable"),
+      fee: t("politicianRequest.payment.fee"),
+      awaitingAdmin: t("politicianRequest.payment.awaitingAdmin"),
+    }),
+    [t],
+  );
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState(citizenEmail ?? "");
@@ -131,6 +180,31 @@ export function PoliticianRequestScreen() {
       };
     },
     [citizenUserId],
+  );
+
+  const loadPaymentStatus = useCallback(
+    async (applicationId: number) => {
+      if (!citizenToken) return;
+      setPaymentLoadingId(applicationId);
+      try {
+        const status = await fetchPoliticianPaymentStatus(applicationId);
+        setPaymentByAppId((prev) => ({ ...prev, [applicationId]: status }));
+      } catch {
+        /* keep previous status */
+      } finally {
+        setPaymentLoadingId((current) =>
+          current === applicationId ? null : current,
+        );
+      }
+    },
+    [citizenToken],
+  );
+
+  const refreshAllPaymentStatuses = useCallback(
+    async (list: StoredPoliticianRequest[]) => {
+      await Promise.all(list.map((req) => loadPaymentStatus(req.id)));
+    },
+    [loadPaymentStatus],
   );
 
   const loadList = useCallback(async () => {
@@ -177,13 +251,127 @@ export function PoliticianRequestScreen() {
       setRequests(
         filterOwnPoliticianRequests(list, owner).map((r) => ({ ...r, isMine: true })),
       );
+      await refreshAllPaymentStatuses(
+        filterOwnPoliticianRequests(list, owner).map((r) => ({ ...r, isMine: true })),
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : t("common.tryLater"));
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [citizenToken, citizenUserId, requestOwner, t]);
+  }, [citizenToken, citizenUserId, requestOwner, refreshAllPaymentStatuses, t]);
+
+  const clearPaymentReturnParams = useCallback(() => {
+    navigation.setParams({
+      paymentSuccess: undefined,
+      paymentCancelled: undefined,
+      session_id: undefined,
+      applicationId: undefined,
+      outcome: undefined,
+    });
+  }, [navigation]);
+
+  const processPaymentReturn = useCallback(
+    async (rawParams: PoliticianPaymentReturnParams & { outcome?: string }) => {
+      const params = normalizePoliticianPaymentRouteParams(rawParams);
+      if (!params) {
+        return;
+      }
+
+      const key = paymentReturnKey(rawParams);
+      if (!key || handledPaymentReturnRef.current === key) {
+        return;
+      }
+      if (processingPaymentReturnRef.current) {
+        return;
+      }
+
+      processingPaymentReturnRef.current = true;
+      handledPaymentReturnRef.current = key;
+      devLogPoliticianPaymentReturn("processing payment return on screen", {
+        paymentSuccess: params.paymentSuccess,
+        paymentCancelled: params.paymentCancelled,
+        hasSessionId: Boolean(params.session_id),
+      });
+
+      try {
+        if (params.paymentCancelled) {
+          appAlert(
+            paymentLabels.cancelledTitle,
+            paymentLabels.cancelled,
+          );
+          await loadList();
+          return;
+        }
+
+        if (params.paymentSuccess) {
+          let backendConfirmed = false;
+
+          if (params.session_id && citizenToken) {
+            try {
+              await completePoliticianCheckoutSession(
+                params.session_id,
+                params.applicationId,
+              );
+              backendConfirmed = true;
+              devLogPoliticianPaymentReturn("complete-session succeeded");
+            } catch (e) {
+              devLogPoliticianPaymentReturn("complete-session failed", {
+                message: e instanceof Error ? e.message : "unknown",
+              });
+            }
+          }
+
+          await loadList();
+
+          let anyPaid = false;
+          try {
+            const status = await fetchPoliticianPaymentStatus();
+            if (status.applicationId != null) {
+              setPaymentByAppId((prev) => ({
+                ...prev,
+                [status.applicationId as number]: status,
+              }));
+            }
+            anyPaid = status.paymentStatus === "paid";
+          } catch {
+            /* refresh on next focus */
+          }
+
+          if (backendConfirmed || anyPaid) {
+            appAlert(
+              paymentLabels.successTitle,
+              paymentLabels.successBody,
+            );
+          } else {
+            appAlert(
+              paymentLabels.successTitle,
+              paymentLabels.awaitingAdmin,
+            );
+          }
+        }
+      } finally {
+        processingPaymentReturnRef.current = false;
+        clearPaymentReturnParams();
+      }
+    },
+    [
+      citizenToken,
+      citizenUserId,
+      clearPaymentReturnParams,
+      loadList,
+      paymentLabels.awaitingAdmin,
+      paymentLabels.cancelled,
+      paymentLabels.cancelledTitle,
+      paymentLabels.successBody,
+      paymentLabels.successTitle,
+    ],
+  );
+
+  useEffect(() => {
+    void processPaymentReturn(route.params ?? {});
+  }, [route.params, processPaymentReturn]);
 
   useFocusEffect(
     useCallback(() => {
@@ -191,6 +379,44 @@ export function PoliticianRequestScreen() {
       void loadList();
     }, [loadList]),
   );
+
+  useEffect(() => {
+    const appStateSub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void loadList();
+      }
+    });
+    return () => appStateSub.remove();
+  }, [loadList]);
+
+  async function onPay(applicationId: number) {
+    if (!citizenToken) return;
+    setPayingId(applicationId);
+    setPendingPaymentApplicationId(applicationId);
+    try {
+      const session = await createPoliticianCheckoutSession(applicationId);
+      devLogPoliticianPaymentReturn("opening Stripe checkout in browser", {
+        hasCheckoutUrl: Boolean(session.checkoutUrl),
+        applicationId,
+      });
+      const canOpen = await Linking.canOpenURL(session.checkoutUrl);
+      if (!canOpen) {
+        throw new Error(t("politicianRequest.payment.unavailable"));
+      }
+      await Linking.openURL(session.checkoutUrl);
+      /* Return is handled by global deep-link listener (votingapprn://). */
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : t("common.tryLater");
+      if (msg.toLowerCase().includes("already paid")) {
+        appAlert(t("politicianRequest.payment.paidTitle"), t("politicianRequest.payment.paid"));
+      } else {
+        appAlert(t("politicianRequest.payment.unavailable"), msg);
+      }
+      await loadPaymentStatus(applicationId);
+    } finally {
+      setPayingId(null);
+    }
+  }
 
   async function onRefresh() {
     setRefreshing(true);
@@ -302,9 +528,10 @@ export function PoliticianRequestScreen() {
       setRequests(list);
       setShowForm(false);
       resetForm();
+      await loadPaymentStatus(result.applicationId);
       appAlert(
         t("politicianRequest.successTitle"),
-        t("politicianRequest.successBody"),
+        t("politicianRequest.successBodyWithPayment"),
       );
     } catch (e) {
       const msg = e instanceof Error ? e.message : t("common.tryLater");
@@ -479,16 +706,25 @@ export function PoliticianRequestScreen() {
           requests.map((req) => {
             const msgKey = statusMessageKey(req.status);
             return (
-              <PoliticianRequestCard
-                key={`${req.id}-${req.email}`}
-                request={req}
-                statusLabel={t(`politicianRequest.status.${req.status}`)}
-                territoryLabel={t(`politicianRequest.territory.${req.territoryType}`)}
-                submittedLabel={t("politicianRequest.submitted")}
-                yoursLabel={t("politicianRequest.yours")}
-                message={msgKey ? t(msgKey) : undefined}
-                paymentNote={t("politicianRequest.paymentNote")}
-              />
+              <View key={`${req.id}-${req.email}`}>
+                <PoliticianRequestCard
+                  request={req}
+                  statusLabel={t(`politicianRequest.status.${req.status}`)}
+                  territoryLabel={t(`politicianRequest.territory.${req.territoryType}`)}
+                  submittedLabel={t("politicianRequest.submitted")}
+                  yoursLabel={t("politicianRequest.yours")}
+                  message={msgKey ? t(msgKey) : undefined}
+                />
+                {req.isMine ? (
+                  <PoliticianPaymentPanel
+                    paymentStatus={paymentByAppId[req.id]}
+                    loading={paymentLoadingId === req.id}
+                    paying={payingId === req.id}
+                    onPay={() => void onPay(req.id)}
+                    labels={paymentLabels}
+                  />
+                ) : null}
+              </View>
             );
           })
         )}

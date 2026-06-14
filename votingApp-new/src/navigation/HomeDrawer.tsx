@@ -12,6 +12,7 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER,
 } from "../constants/appTheme";
+import { useVerifiedPolitician } from "../hooks/useVerifiedPolitician";
 import { clearPoliticianRequestCache } from "../services/politicianRequestStorage";
 import { clearCitizenSession } from "../services/storageService";
 import { useAuthStore } from "../store/authStore";
@@ -22,23 +23,22 @@ const DRAWER_MAX_WIDTH = 360;
 
 type HomeNav = NativeStackNavigationProp<HomeStackParamList>;
 
-type StubDrawerKey =
-  | "classifica"
-  | "scadenza"
-  | "preferiti"
-  | "premium";
+type StubDrawerKey = "premium";
 
 type DrawerRow =
   | { key: StubDrawerKey; icon: keyof typeof MaterialIcons.glyphMap; kind: "stub" }
-  | { key: "richiesta"; icon: "person-add"; kind: "politician-request" }
+  | { key: "classifica"; icon: "emoji-events"; kind: "rankings" }
+  | { key: "dashboard"; icon: "dashboard"; kind: "politician-dashboard" }
   | { key: "ricerca"; icon: "search"; kind: "search" }
+  | { key: "preferiti"; icon: "favorite"; kind: "favourites" }
+  | { key: "richiesta"; icon: "person-add"; kind: "politician-request" }
   | { key: "esci"; icon: "power-settings-new"; kind: "logout" };
 
-const MENU_ROWS: DrawerRow[] = [
-  { key: "classifica", icon: "emoji-events", kind: "stub" },
+const BASE_MENU_ROWS: DrawerRow[] = [
+  { key: "classifica", icon: "emoji-events", kind: "rankings" },
   { key: "ricerca", icon: "search", kind: "search" },
-  { key: "scadenza", icon: "schedule", kind: "stub" },
-  { key: "preferiti", icon: "favorite", kind: "stub" },
+  // { key: "scadenza", icon: "schedule", kind: "expiring-votes" },
+  { key: "preferiti", icon: "favorite", kind: "favourites" },
   { key: "richiesta", icon: "person-add", kind: "politician-request" },
   { key: "premium", icon: "workspace-premium", kind: "stub" },
 ];
@@ -99,6 +99,11 @@ export function HomeDrawer({ visible, onClose }: Props) {
   const { t } = useTranslation();
   const navigation = useNavigation<HomeNav>();
   const insets = useSafeAreaInsets();
+  const { isVerifiedPolitician } = useVerifiedPolitician();
+
+  const menuRows: DrawerRow[] = isVerifiedPolitician
+    ? [{ key: "dashboard", icon: "dashboard", kind: "politician-dashboard" }, ...BASE_MENU_ROWS]
+    : BASE_MENU_ROWS;
 
   function onLogout() {
     const userId = useAuthStore.getState().session?.userId;
@@ -119,7 +124,23 @@ export function HomeDrawer({ visible, onClose }: Props) {
       navigation.navigate("PoliticianRequest");
       return;
     }
+    if (row.kind === "favourites") {
+      navigation.navigate("Favourites");
+      return;
+    }
+    if (row.kind === "politician-dashboard") {
+      navigation.navigate("PoliticianDashboard");
+      return;
+    }
+    if (row.kind === "rankings") {
+      navigation.navigate("Rankings");
+      return;
+    }
     if (row.kind === "stub") {
+      if (row.key === "premium") {
+        navigation.navigate("Premium");
+        return;
+      }
       navigation.navigate("Stub", {
         title: t(`drawer.${row.key}`),
         stubKey: row.key,
@@ -199,7 +220,7 @@ export function HomeDrawer({ visible, onClose }: Props) {
             </View>
 
             <View className="mb-4 p-2" style={APP_CARD_SHELL}>
-              {MENU_ROWS.map((row) => (
+              {menuRows.map((row) => (
                 <DrawerMenuItem
                   key={row.key}
                   icon={row.icon}

@@ -118,28 +118,43 @@ class getQuestionByCity(Resource):
 
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
-        try:
-            cursor.execute(
+        sql_with_editorial = """
+                SELECT b.ballotID AS questionPollID, b.titleText AS QuestionText, b.picture,
+                       b.creationDate AS creationdate, b.details, b.endDate AS enddate,
+                       b.resultsPublic, b.seeResultsBeforeVoting AS seeResultsbeforeVoting,
+                       b.isActive, bv.optionValue AS answer
+                FROM ballot b
+                JOIN ballotLocation bl ON bl.ballotID = b.ballotID
+                LEFT JOIN ballotVote bv
+                    ON bv.ballotID = b.ballotID AND bv.userID = %(userID)s
+                WHERE bl.cityID = %(cityID)s
+                  AND b.ballotKind = 'CONSULTATION'
+                  AND b.isActive = 1
+                  AND COALESCE(b.editorialStatus, 'approved') = 'approved'
+                  AND (b.startDate IS NULL OR b.startDate <= NOW())
+                  AND (b.endDate IS NULL OR b.endDate >= NOW())
                 """
-                select questionPoll.questionPollID, QuestionText, picture,
-                       creationdate, details, enddate, resultsPublic,
-                       seeResultsbeforeVoting, isActive,
-                       qpv.answer
-                from questionPoll
-                join questionPollLocations
-                    on questionPoll.questionPollID = questionPollLocations.questionPollID
-                left join questionPollVotes qpv
-                    on qpv.questionPollID = questionPoll.questionPollID
-                   and qpv.userID = %(userID)s
-                where cityID = %(cityID)s and isActive = 1
-                """,
-                {"cityID": city_id_int, "userID": user_id},
-            )
+        sql_legacy = """
+                SELECT b.ballotID AS questionPollID, b.titleText AS QuestionText, b.picture,
+                       b.creationDate AS creationdate, b.details, b.endDate AS enddate,
+                       b.resultsPublic, b.seeResultsBeforeVoting AS seeResultsbeforeVoting,
+                       b.isActive, bv.optionValue AS answer
+                FROM ballot b
+                JOIN ballotLocation bl ON bl.ballotID = b.ballotID
+                LEFT JOIN ballotVote bv
+                    ON bv.ballotID = b.ballotID AND bv.userID = %(userID)s
+                WHERE bl.cityID = %(cityID)s
+                  AND b.ballotKind = 'CONSULTATION'
+                  AND b.isActive = 1
+                """
+        params = {"cityID": city_id_int, "userID": user_id}
+        try:
+            cursor.execute(sql_with_editorial, params)
             res = cursor.fetchall()
-            conn.close()
-        except Exception as e:
-            conn.close()
-            return sql_error_response(e, context="getQuestionByCity")
+        except Exception:
+            cursor.execute(sql_legacy, params)
+            res = cursor.fetchall()
+        conn.close()
 
         return _format_question_rows(res), 200
 

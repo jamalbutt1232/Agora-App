@@ -60,7 +60,24 @@ export type HomeStackParamList = {
   AboutAgora: undefined;
   Profile: undefined;
   EditProfile: undefined;
-  PoliticianRequest: undefined;
+  DataExport: { bundle: import("../services/privacyService").DataExportBundle };
+  NotificationPreferences: undefined;
+  ExpiringVotes: undefined;
+  PoliticianRequest:
+    | {
+        paymentSuccess?: boolean;
+        paymentCancelled?: boolean;
+        session_id?: string;
+        applicationId?: number;
+        outcome?: string;
+      }
+    | undefined;
+  PoliticianSubmitConsultation: undefined;
+  PoliticianSubmitPoll: undefined;
+  PoliticianDashboard: undefined;
+  Favourites: undefined;
+  Rankings: undefined;
+  Premium: undefined;
   /** Drawer / menu entries not yet migrated. */
   Stub: { title: string; stubKey?: string };
 };

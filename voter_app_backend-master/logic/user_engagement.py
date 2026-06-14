@@ -109,19 +109,26 @@ class getDBstats(Resource):
         cursor = conn.cursor(dictionary=True)
         
         try:
-            cursor.execute('''
-                select count(questionPollID) as count from questionPollLocations
-                where cityID = %(cID)s
-                ''',
-                {'cID':cityID}
+            cursor.execute(
+                """
+                SELECT COUNT(DISTINCT bl.ballotID) AS count
+                FROM ballotLocation bl
+                INNER JOIN ballot b ON b.ballotID = bl.ballotID
+                WHERE bl.cityID = %(cID)s
+                  AND b.ballotKind = 'CONSULTATION'
+                """,
+                {"cID": cityID},
             )
-            qCount_city = cursor.fetchall()[0]['count']
+            qCount_city = cursor.fetchall()[0]["count"]
 
-            cursor.execute('''
-                select count(questionPollID) as count from questionPoll
-                '''
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS count
+                FROM ballot
+                WHERE ballotKind = 'CONSULTATION'
+                """
             )
-            qCount_all = cursor.fetchall()[0]['count']
+            qCount_all = cursor.fetchall()[0]["count"]
 
             
             cursor.execute('''

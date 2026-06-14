@@ -199,6 +199,10 @@ describe("authService", () => {
       gender: "m",
       provinceID: "1",
       cityID: "2",
+      privacyAccepted: true,
+      dataProcessingConsent: true,
+      termsAccepted: true,
+      notificationsConsent: false,
     });
     const [, body, config] = postMock.mock.calls[0]!;
     expect(body).toEqual({
@@ -206,6 +210,10 @@ describe("authService", () => {
       gender: "m",
       provinceID: "1",
       cityID: "2",
+      privacyAccepted: "1",
+      dataProcessingConsent: "1",
+      termsAccepted: "1",
+      notificationsConsent: "0",
     });
     expect(config.headers["Content-Type"]).toBe("application/json");
   });

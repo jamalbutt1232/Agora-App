@@ -2,7 +2,7 @@
 import pytest
 
 from logic.db import DB
-from tests.conftest import form_post
+from tests.conftest import form_post, signup_consent_fields
 
 
 @pytest.mark.integration
@@ -19,6 +19,7 @@ def test_signup_verify_login_and_protected_stats(
         "dob": "2000-01-15",
         "pass": password,
         "gender": "m",
+        **signup_consent_fields(),
     }
     r = form_post(client, "/auth/signup", signup_body)
     assert r.status_code == 200, r.get_json()

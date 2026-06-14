@@ -333,6 +333,8 @@ export function HomeScreen() {
                         isVerified={f.isVerified}
                         isLiked={f.isLiked}
                         isDisliked={f.isDisliked}
+                        figureId={f.figureID}
+                        showFavourite
                         onPress={() =>
                           navigation.navigate("PublicFigureDetail", {
                             figureId: f.figureID,

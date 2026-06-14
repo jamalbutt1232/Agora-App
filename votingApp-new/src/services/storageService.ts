@@ -68,3 +68,16 @@ export async function clearRememberedCitizenSession(): Promise<void> {
 export async function clearCitizenSession(): Promise<void> {
   await AsyncStorage.removeItem(KEY_USER_DATA);
 }
+
+/** Clears active + remember-me sessions (e.g. account deletion). */
+export async function clearAllCitizenSessions(): Promise<void> {
+  await AsyncStorage.multiRemove([KEY_USER_DATA, KEY_USER_DATA_REMEMBER]);
+  if (Platform.OS !== "web") {
+    try {
+      await SecureStore.deleteItemAsync(KEY_USER_DATA);
+      await SecureStore.deleteItemAsync(KEY_USER_DATA_REMEMBER);
+    } catch {
+      // Legacy secure-store keys may be absent.
+    }
+  }
+}

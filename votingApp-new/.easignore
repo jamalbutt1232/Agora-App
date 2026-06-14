@@ -1,26 +1,94 @@
-node_modules/
-.expo/
+# EAS upload exclusions (eas.json lives in votingApp-new/).
+# Git root is the parent monorepo — patterns below are relative to that root.
+# EAS installs deps and prebuilds native code on the server.
+
+# --- Other monorepo packages (do not upload) ---
+voter_app_backend-master/
+web-portal/
+votingApp-master/
+AgoraWeb-master/
+docs/
+*.odt
+*.docx
+*.py
+__pycache__/
+.pytest_cache/
+migration_plan.md
+REQUIREMENTS_STATUS.md
+web-portal.md
+odt_content.txt
+.venv/
+venv/
+
+# --- votingApp-new: dependencies & caches ---
+votingApp-new/node_modules/
+votingApp-new/.npm/
+votingApp-new/.yarn/
+votingApp-new/.pnp.*
+
+# --- votingApp-new: Expo / Metro output ---
+votingApp-new/.expo/
+votingApp-new/dist/
+votingApp-new/web-build/
+votingApp-new/.metro-health-check*
+votingApp-new/**/*.tsbuildinfo
+
+# --- votingApp-new: native (prebuild on EAS; local android/ had ~240MB .cxx cache) ---
+votingApp-new/android/
+votingApp-new/ios/
+votingApp-new/**/.gradle/
+votingApp-new/**/build/
+votingApp-new/**/.cxx/
+votingApp-new/**/.kotlin/
+
+# --- votingApp-new: artifacts ---
+votingApp-new/**/*.apk
+votingApp-new/**/*.aab
+votingApp-new/**/*.ipa
+
+# --- Repo-wide ---
 .git/
 .vscode/
+.idea/
+**/*.log
+votingApp-new/android-build-log.txt
+votingApp-new/bundle-build.log
+votingApp-new/gradle-assemble.log
+logs/
 
-android/.gradle/
-android/build/
-android/app/build/
-android/app/.cxx/
-android/.cxx/
+# --- Local env (EAS uses eas.json env / secrets) ---
+votingApp-new/.env
+votingApp-new/.env.*
+!votingApp-new/.env.production.example
 
-dist/
-coverage/
-build/
-docs/
+# --- Archives & large backups ---
+**/*.zip
+**/*.rar
+**/*.7z
+**/*.tar
+**/*.tar.gz
+**/*.tgz
+**/*.gz
+**/*.mp4
+**/*.mov
+**/*.psd
+**/*.ai
+**/*.sql
+**/*.db
+**/*.sqlite
+**/*.sqlite3
 
-*.apk
-*.aab
-*.ipa
-*.log
+# --- Test / coverage ---
+votingApp-new/coverage/
+votingApp-new/.pytest_cache/
+**/*.coverage
+**/htmlcov/
 
-.env
-.env.local
-android-build-log.txt
-gradle-assemble.log
-bundle-build.log
+# --- Inspect output (do not upload previous inspect copies) ---
+votingApp-new/eas-inspect/
+eas-inspect/
+
+# --- Temp ---
+tmp/
+temp/
+.cache/

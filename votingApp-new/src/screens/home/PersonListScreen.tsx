@@ -74,6 +74,8 @@ export function PersonListScreen() {
           isVerified={item.isVerified}
           isLiked={item.isLiked}
           isDisliked={item.isDisliked}
+          figureId={item.figureID}
+          showFavourite
           onPress={() =>
             navigation.navigate("PublicFigureDetail", {
               figureId: item.figureID,

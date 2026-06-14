@@ -71,7 +71,7 @@ type AuthNav = NativeStackNavigationProp<AuthStackParamList>;
 
 type FieldErrors = Partial<
   Record<
-    "name" | "email" | "age" | "password" | "province" | "city",
+    "name" | "email" | "age" | "password" | "province" | "city" | "consent",
     string | undefined
   >
 >;
@@ -93,6 +93,10 @@ export function SignupScreen() {
   const [password, setPassword] = useState("");
   /** When true, password is obscured (Flutter `obscureText: _passwordVisible`). */
   const [passwordObscured, setPasswordObscured] = useState(true);
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [dataProcessingConsent, setDataProcessingConsent] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [notificationsConsent, setNotificationsConsent] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const signupMutation = useCitizenSignup();
@@ -170,6 +174,9 @@ export function SignupScreen() {
     if (!cityId.trim()) {
       next.city = t("signup.fieldCityRequired");
     }
+    if (!privacyAccepted || !dataProcessingConsent || !termsAccepted) {
+      next.consent = t("signup.consentRequired");
+    }
     setFieldErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -204,6 +211,10 @@ export function SignupScreen() {
         provinceID: provinceId,
         email: email.trim(),
         password,
+        privacyAccepted,
+        dataProcessingConsent,
+        termsAccepted,
+        notificationsConsent,
       };
       if (gender !== GENDER_NONE) {
         payload.gender = gender;
@@ -502,6 +513,40 @@ export function SignupScreen() {
               <Text className="mt-1 text-sm text-red-600">
                 {fieldErrors.password}
               </Text>
+            ) : null}
+          </View>
+
+          <View className="gap-3 py-2">
+            {(
+              [
+                [privacyAccepted, setPrivacyAccepted, t("signup.consentPrivacy"), true],
+                [dataProcessingConsent, setDataProcessingConsent, t("signup.consentDataProcessing"), true],
+                [termsAccepted, setTermsAccepted, t("signup.consentTerms"), false],
+                [notificationsConsent, setNotificationsConsent, t("signup.consentNotifications"), false],
+              ] as const
+            ).map(([checked, setter, label]) => (
+              <Pressable
+                key={label}
+                onPress={() => {
+                  setter(!checked);
+                  if (fieldErrors.consent) {
+                    setFieldErrors((e) => ({ ...e, consent: undefined }));
+                  }
+                }}
+                className="flex-row items-start gap-3"
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked }}
+              >
+                <MaterialIcons
+                  name={checked ? "check-box" : "check-box-outline-blank"}
+                  size={22}
+                  color={PRIMARY}
+                />
+                <Text className="flex-1 text-sm leading-5 text-neutral-700">{label}</Text>
+              </Pressable>
+            ))}
+            {fieldErrors.consent ? (
+              <Text className="text-sm text-red-600">{fieldErrors.consent}</Text>
             ) : null}
           </View>
 

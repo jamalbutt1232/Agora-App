@@ -10,7 +10,10 @@ import { AppAlertProvider } from "./components/modals/AppAlertProvider";
 import { applyDefaultTypography } from "./constants/fonts";
 import { useAppFonts } from "./hooks/useAppFonts";
 import { AppNavigator } from "./navigation/AppNavigator";
+import { appLinking } from "./navigation/linking";
 import { navigationRef } from "./navigation/navigationRef";
+import { flushPendingPoliticianPaymentReturn } from "./services/politicianPaymentReturn";
+import { PoliticianPaymentReturnHandler } from "./components/politician/PoliticianPaymentReturnHandler";
 import { SplashScreen } from "./screens/splash/SplashScreen";
 import {
   loadCitizenSessionJson,
@@ -87,7 +90,12 @@ export default function App() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <AuthBootstrap>
-            <NavigationContainer ref={navigationRef}>
+            <NavigationContainer
+              ref={navigationRef}
+              linking={appLinking}
+              onReady={flushPendingPoliticianPaymentReturn}
+            >
+              <PoliticianPaymentReturnHandler />
               <AppNavigator />
             </NavigationContainer>
           </AuthBootstrap>

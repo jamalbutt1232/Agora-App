@@ -25,6 +25,7 @@ import { useQuestionsByCityQuery } from "../../hooks/useQuestionsList";
 import type { HomeStackParamList } from "../../navigation/types";
 import type { QuestionListRow } from "../../services/questionService";
 import { questionUserHasVoted } from "../../services/questionService";
+import { FavouriteHeartButton } from "../../components/common/FavouriteHeartButton";
 import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
 import { questionListKey, questionRowId } from "../../utils/listKeys";
 import { useAuthStore } from "../../store/authStore";
@@ -198,7 +199,12 @@ export function ConsultationSearchScreen() {
                   </Text>
                 ) : null}
               </View>
-              <MaterialIcons name="chevron-right" size={24} color={APP_PRIMARY} />
+              <FavouriteHeartButton
+                kind="consultation"
+                id={Number(item.questionPollID)}
+                className="mt-1"
+              />
+              <MaterialIcons name="chevron-right" size={24} color={APP_PRIMARY} style={{ marginLeft: 4 }} />
             </View>
           </Pressable>
           );

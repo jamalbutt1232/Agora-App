@@ -48,6 +48,10 @@ export type CompleteGoogleProfileInput = {
   gender: string;
   provinceID: string;
   cityID: string;
+  privacyAccepted: boolean;
+  dataProcessingConsent: boolean;
+  termsAccepted: boolean;
+  notificationsConsent?: boolean;
 };
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -182,6 +186,10 @@ export async function citizenCompleteGoogleProfile(
       gender: input.gender,
       provinceID: input.provinceID,
       cityID: input.cityID,
+      privacyAccepted: input.privacyAccepted ? "1" : "0",
+      dataProcessingConsent: input.dataProcessingConsent ? "1" : "0",
+      termsAccepted: input.termsAccepted ? "1" : "0",
+      notificationsConsent: input.notificationsConsent ? "1" : "0",
     },
     {
       headers: { "Content-Type": "application/json" },
@@ -228,6 +236,10 @@ export type CitizenSignupInput = {
   gender?: string;
   email: string;
   password: string;
+  privacyAccepted: boolean;
+  dataProcessingConsent: boolean;
+  termsAccepted: boolean;
+  notificationsConsent?: boolean;
 };
 
 /**
@@ -247,6 +259,13 @@ export async function citizenSignup(input: CitizenSignupInput): Promise<void> {
   body.set("dob", input.dob.trim());
   body.set("age", input.age.trim());
   body.set("pass", input.password);
+  body.set("privacyAccepted", input.privacyAccepted ? "1" : "0");
+  body.set("dataProcessingConsent", input.dataProcessingConsent ? "1" : "0");
+  body.set("termsAccepted", input.termsAccepted ? "1" : "0");
+  body.set(
+    "notificationsConsent",
+    input.notificationsConsent ? "1" : "0",
+  );
 
   const { data, status } = await apiClient.post<unknown>(
     apiRoutes.auth.signup,

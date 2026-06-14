@@ -53,6 +53,29 @@ def web_portal_base_url() -> str:
     return _env("WEB_PORTAL_BASE_URL", "http://localhost:3000").rstrip("/")
 
 
+def mobile_payment_success_url() -> str:
+    """
+    Stripe Checkout success redirect for mobile (deep link or HTTPS fallback).
+    Must include {CHECKOUT_SESSION_ID} placeholder for Stripe substitution.
+    """
+    return _env(
+        "MOBILE_PAYMENT_SUCCESS_URL",
+        "votingapprn://politician/payment/success?session_id={CHECKOUT_SESSION_ID}",
+    )
+
+
+def mobile_payment_cancel_url() -> str:
+    """Stripe Checkout cancel redirect for mobile."""
+    return _env(
+        "MOBILE_PAYMENT_CANCEL_URL",
+        "votingapprn://politician/payment/cancel",
+    )
+
+
+def mobile_app_scheme() -> str:
+    return _env("MOBILE_APP_SCHEME", "votingapprn")
+
+
 def allow_admin_mark_paid() -> bool:
     """Dev bypass for manual mark-paid; disable in production (`ALLOW_ADMIN_MARK_PAID=false`)."""
     raw = _env("ALLOW_ADMIN_MARK_PAID", "true").lower()

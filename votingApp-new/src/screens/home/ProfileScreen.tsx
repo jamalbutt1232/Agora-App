@@ -1,18 +1,12 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AvatarImage } from "../../components/common/AvatarImage";
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 
+import { DeleteAccountModal } from "../../components/modals/DeleteAccountModal";
 import {
   APP_CANVAS,
   APP_CARD_SHELL,
@@ -23,8 +17,14 @@ import {
 import { SkeletonLine } from "../../components/skeleton";
 import { citizenProfilePictureUri } from "../../utils/imageUri";
 import { useCityDetailQuery } from "../../hooks/useGeoFromApi";
+import { useVerifiedPolitician } from "../../hooks/useVerifiedPolitician";
 import type { HomeStackParamList } from "../../navigation/types";
 import { useAuthStore } from "../../store/authStore";
+import { deleteAccount, exportAndSharePoliticianPdf, PoliticianExportError } from "../../services/privacyService";
+import { clearPoliticianRequestCache } from "../../services/politicianRequestStorage";
+import { clearAllCitizenSessions } from "../../services/storageService";
+import { resolveNetworkAlertMessage } from "../../utils/errorHandler";
+import { appAlert } from "../../utils/appAlert";
 
 const HEADER_BTN: ViewStyle = {
   width: 40,
@@ -80,6 +80,61 @@ export function ProfileScreen() {
   const navigation = useNavigation<Nav>();
   const { width: screenWidth } = useWindowDimensions();
   const session = useAuthStore((s) => s.session);
+  const setSession = useAuthStore((s) => s.setSession);
+  const { isVerifiedPolitician } = useVerifiedPolitician();
+  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  async function onExportData() {
+    setExporting(true);
+    try {
+      const { fileUri, shared } = await exportAndSharePoliticianPdf();
+      if (__DEV__) {
+        console.log("[ExportPdf] completed", { fileUri, shared });
+      }
+      appAlert(
+        t("common.success"),
+        shared
+          ? t("profile.exportPdfSuccess")
+          : t("profile.exportPdfSaved"),
+      );
+    } catch (e) {
+      if (e instanceof PoliticianExportError) {
+        appAlert(t("common.errorTitle"), e.message || t("profile.exportPoliticianOnly"));
+        return;
+      }
+      const networkMsg = resolveNetworkAlertMessage(e);
+      appAlert(
+        t("common.errorTitle"),
+        networkMsg ?? (e instanceof Error ? e.message : t("common.tryLater")),
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function onConfirmDelete(password: string) {
+    setDeleting(true);
+    try {
+      await deleteAccount(password);
+      const userId = session?.userId;
+      if (userId) {
+        await clearPoliticianRequestCache(userId);
+      }
+      await clearAllCitizenSessions();
+      setSession(null);
+      setDeleteModalVisible(false);
+      appAlert(t("common.success"), t("profile.deleteSuccess"));
+    } catch (e) {
+      appAlert(
+        t("common.errorTitle"),
+        e instanceof Error ? e.message : t("common.tryLater"),
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
   const cityDetailQ = useCityDetailQuery(
     session?.cId ?? "",
     Boolean(session?.cId?.trim()),
@@ -229,6 +284,62 @@ export function ProfileScreen() {
           </View>
         </View>
       </View>
+
+      <View className="mx-5 mt-4 overflow-hidden" style={APP_CARD_SHELL}>
+        <View
+          className="flex-row items-center gap-2 px-4 py-3"
+          style={{ backgroundColor: APP_SURFACE_LAVENDER }}
+        >
+          <MaterialIcons name="privacy-tip" size={22} color={APP_PRIMARY} />
+          <Text
+            className="font-heading text-base uppercase tracking-wide"
+            style={{ color: APP_PRIMARY }}
+          >
+            {t("profile.privacyTitle")}
+          </Text>
+        </View>
+        <View className="gap-2 px-4 py-4">
+          <Pressable
+            onPress={() => navigation.navigate("NotificationPreferences")}
+            className="rounded-[12px] px-3 py-3 active:opacity-85"
+            style={{ backgroundColor: APP_SURFACE_LAVENDER }}
+          >
+            <Text className="font-medium text-neutral-900">
+              {t("profile.notificationsTitle")}
+            </Text>
+          </Pressable>
+          {isVerifiedPolitician ? (
+            <Pressable
+              onPress={() => void onExportData()}
+              disabled={exporting}
+              className="rounded-[12px] px-3 py-3 active:opacity-85"
+              style={{ backgroundColor: APP_SURFACE_LAVENDER, opacity: exporting ? 0.7 : 1 }}
+            >
+              {exporting ? (
+                <ActivityIndicator color={APP_PRIMARY} />
+              ) : (
+                <Text className="font-medium text-neutral-900">{t("profile.exportData")}</Text>
+              )}
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={() => setDeleteModalVisible(true)}
+            className="rounded-[12px] px-3 py-3 active:opacity-85"
+            style={{ backgroundColor: "#fef2f2" }}
+          >
+            <Text className="font-medium text-red-700">{t("profile.deleteAccount")}</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <DeleteAccountModal
+        visible={deleteModalVisible}
+        busy={deleting}
+        onConfirm={(password) => void onConfirmDelete(password)}
+        onCancel={() => {
+          if (!deleting) setDeleteModalVisible(false);
+        }}
+      />
     </ScrollView>
   );
 }

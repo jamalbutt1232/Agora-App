@@ -9,6 +9,7 @@ import {
 } from "../../constants/appTheme";
 import { initialsFromDisplayName } from "../../utils/imageUri";
 import { AvatarImage } from "../common/AvatarImage";
+import { FavouriteHeartButton } from "../common/FavouriteHeartButton";
 import {
   publicFigureIsVerified,
   VerifiedCheckBadge,
@@ -19,7 +20,13 @@ type VoteFlags = {
   isDisliked?: boolean;
 };
 
-type CompactProps = VoteFlags & {
+type FavouriteProps = {
+  figureId?: number;
+  showFavourite?: boolean;
+};
+
+type CompactProps = VoteFlags &
+  FavouriteProps & {
   variant: "compact";
   name: string;
   designation?: string | null;
@@ -28,7 +35,8 @@ type CompactProps = VoteFlags & {
   onPress: () => void;
 };
 
-type RowProps = VoteFlags & {
+type RowProps = VoteFlags &
+  FavouriteProps & {
   variant: "row";
   name: string;
   designation?: string | null;
@@ -40,7 +48,8 @@ type RowProps = VoteFlags & {
 export type PublicFigureCardProps = CompactProps | RowProps;
 
 export function PublicFigureCard(props: PublicFigureCardProps) {
-  const { name, designation, picture, onPress, isLiked, isDisliked } = props;
+  const { name, designation, picture, onPress, isLiked, isDisliked, figureId, showFavourite } =
+    props;
   const isVerified = publicFigureIsVerified(props);
   const initials = initialsFromDisplayName(name);
 
@@ -55,6 +64,11 @@ export function PublicFigureCard(props: PublicFigureCardProps) {
           className="items-center px-3 pb-2 pt-3"
           style={{ backgroundColor: APP_SURFACE_LAVENDER }}
         >
+          {showFavourite && figureId != null ? (
+            <View className="absolute right-2 top-2 z-10">
+              <FavouriteHeartButton kind="figure" id={figureId} size={20} />
+            </View>
+          ) : null}
           <AvatarImage
             uri={picture}
             size={64}
@@ -140,6 +154,9 @@ export function PublicFigureCard(props: PublicFigureCardProps) {
           ) : null}
         </View>
       </View>
+      {showFavourite && figureId != null ? (
+        <FavouriteHeartButton kind="figure" id={figureId} className="mr-1" />
+      ) : null}
       <MaterialIcons name="chevron-right" size={24} color={APP_PRIMARY} />
     </Pressable>
   );

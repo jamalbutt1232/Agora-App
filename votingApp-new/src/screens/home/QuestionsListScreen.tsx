@@ -1,6 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useCallback, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   FlatList,
@@ -19,11 +20,15 @@ import {
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
 import { Skeleton, SkeletonList } from "../../components/skeleton";
+import { FavouriteHeartButton } from "../../components/common/FavouriteHeartButton";
+import { PoliticianSubmissionsPanel } from "../../components/politician/PoliticianSubmissionsPanel";
 import {
   useQuestionsByCityQuery,
   useQuestionsCityCountQuery,
 } from "../../hooks/useQuestionsList";
+import { useVerifiedPolitician } from "../../hooks/useVerifiedPolitician";
 import type { HomeStackParamList } from "../../navigation/types";
+import { useMyBallotSubmissions } from "../../services/politicianSubmissionService";
 import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
 import {
   consultationCountForCity,
@@ -82,11 +87,44 @@ export function QuestionsListScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<Nav>();
   const cityId = useAuthStore((s) => s.session?.cId ?? "");
+  const { isVerifiedPolitician } = useVerifiedPolitician();
+  const submissionsQ = useMyBallotSubmissions(isVerifiedPolitician);
   const listQ = useQuestionsByCityQuery();
   const countQ = useQuestionsCityCountQuery();
 
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: isVerifiedPolitician
+        ? () => (
+            <Pressable
+              onPress={() => navigation.navigate("PoliticianSubmitConsultation")}
+              hitSlop={12}
+              className="mr-2 h-10 w-10 items-center justify-center rounded-full active:opacity-85"
+              style={{ backgroundColor: "rgba(255,255,255,0.2)" }}
+              accessibilityRole="button"
+              accessibilityLabel={t("politicianSubmit.consultationNav")}
+            >
+              <MaterialIcons name="add" size={24} color="#fff" />
+            </Pressable>
+          )
+        : undefined,
+    });
+  }, [isVerifiedPolitician, navigation, t]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isVerifiedPolitician) {
+        void submissionsQ.refetch();
+      }
+    }, [isVerifiedPolitician, submissionsQ]),
+  );
+
   function onRefresh() {
-    void Promise.all([listQ.refetch(), countQ.refetch()]);
+    void Promise.all([
+      listQ.refetch(),
+      countQ.refetch(),
+      isVerifiedPolitician ? submissionsQ.refetch() : Promise.resolve(),
+    ]);
   }
 
   const indexCount = consultationCountForCity(countQ.data, cityId);
@@ -202,7 +240,16 @@ export function QuestionsListScreen() {
           />
         }
         ListHeaderComponent={
-          <ListCountBanner countQ={countQ} indexCount={indexCount} />
+          <>
+            {isVerifiedPolitician ? (
+              <PoliticianSubmissionsPanel
+                items={submissionsQ.data?.consultations ?? []}
+                loading={submissionsQ.isPending}
+                emptyLabel={t("politicianSubmit.noConsultationSubmissions")}
+              />
+            ) : null}
+            <ListCountBanner countQ={countQ} indexCount={indexCount} />
+          </>
         }
         ListEmptyComponent={
           <View className="mx-4 mt-4 p-6" style={APP_CARD_SHELL}>
@@ -271,11 +318,16 @@ export function QuestionsListScreen() {
                   </View>
                 ) : null}
               </View>
+              <FavouriteHeartButton
+                kind="consultation"
+                id={Number(item.questionPollID)}
+                className="mt-1"
+              />
               <MaterialIcons
                 name="chevron-right"
                 size={24}
                 color={APP_PRIMARY}
-                style={{ marginTop: 4 }}
+                style={{ marginTop: 4, marginLeft: 4 }}
               />
             </View>
           </Pressable>

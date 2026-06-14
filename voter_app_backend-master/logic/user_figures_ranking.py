@@ -2,6 +2,7 @@
 from flask_restful import Resource
 
 from logic.db import DB
+from logic.json_safe import json_safe_data
 from logic.jwt_auth import token_required
 from logic.request_payload import merged_payload
 from logic.sql_errors import log_handler_error
@@ -31,7 +32,7 @@ class mostGoldenLikes(Resource):
             conn.close()
             log_handler_error(e)
             return {"error": "SQL query fail"}, 500
-        return ret, 200
+        return json_safe_data(ret), 200
 
 
 class mostLikedDisliked(Resource):
@@ -76,20 +77,37 @@ class mostLikedDisliked(Resource):
                 {"limit": limit},
             )
             results2 = cursor.fetchall()
+            cursor.execute(
+                """
+                SELECT pf.figureID, pf.PFname, pf.picture, pf.designation
+                FROM publicFigure pf
+                WHERE pf.figureID NOT IN (
+                    SELECT DISTINCT pfv.figureID
+                    FROM publicFigureVotes pfv
+                    WHERE COALESCE(pfv.isGoldenvote, 0) = 0
+                )
+                ORDER BY pf.PFname ASC
+                LIMIT %(limit)s
+                """,
+                {"limit": limit},
+            )
+            results3 = cursor.fetchall()
         except Exception as e:
             conn.close()
             log_handler_error(e)
             return {"error": "SQL query fail"}, 500
         conn.close()
-        for _i in range(0, limit, 1):
-            try:
-                for idx, _a in enumerate(results):
-                    results[idx]["likes"] = int(results[idx]["likes"])
-                for idx, _a in enumerate(results2):
-                    results2[idx]["dislikes"] = int(results2[idx]["dislikes"])
-            except Exception:
-                return {"error": "invalid selection range. Not enough data"}
-        return [results, results2], 200
+        for row in results:
+            if row.get("likes") is not None:
+                row["likes"] = int(row["likes"])
+        for row in results2:
+            if row.get("dislikes") is not None:
+                row["dislikes"] = int(row["dislikes"])
+        for row in results3:
+            row["likes"] = 0
+            row["dislikes"] = 0
+            row["totalVotes"] = 0
+        return json_safe_data([results, results2, results3]), 200
 
 
 class likesDislikesRanking(Resource):
@@ -142,4 +160,4 @@ class likesDislikesRanking(Resource):
             log_handler_error(e)
             return {"error": "SQL query fail"}, 500
         conn.close()
-        return [results, results2], 200
+        return json_safe_data([results, results2]), 200

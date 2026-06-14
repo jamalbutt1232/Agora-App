@@ -11,18 +11,33 @@ import {
 type Props = {
   likes: number;
   dislikes: number;
+  title?: string;
+  likesLabel?: string;
+  dislikesLabel?: string;
+  centerHint?: string;
 };
 
 /**
  * Live approval index: % likes over total evaluations.
  */
-export function ApprovalIndexCard({ likes, dislikes }: Props) {
+export function ApprovalIndexCard({
+  likes,
+  dislikes,
+  title,
+  likesLabel,
+  dislikesLabel,
+  centerHint,
+}: Props) {
   const { t } = useTranslation();
   const total = likes + dislikes;
   const likeShare = total === 0 ? 0 : likes / total;
   const dislikeShare = total === 0 ? 0 : dislikes / total;
   const approvalPct =
     total === 0 ? null : Math.round((likes / total) * 1000) / 10;
+  const headerTitle = title ?? t("figureDetail.approvalIndexTitle");
+  const yesLabel = likesLabel ?? t("figureDetail.likesShort");
+  const noLabel = dislikesLabel ?? t("figureDetail.dislikesShort");
+  const centerText = centerHint ?? t("figureDetail.approvalYesShare");
 
   return (
     <View className="overflow-hidden" style={APP_CARD_SHELL}>
@@ -34,7 +49,7 @@ export function ApprovalIndexCard({ likes, dislikes }: Props) {
           className="text-center text-base font-heading"
           style={{ color: APP_PRIMARY }}
         >
-          {t("figureDetail.approvalIndexTitle")}
+          {headerTitle}
         </Text>
       </View>
 
@@ -59,7 +74,7 @@ export function ApprovalIndexCard({ likes, dislikes }: Props) {
                     {likes}
                   </Text>
                   <Text className="text-xs" style={{ color: APP_INK_MUTED }}>
-                    {t("figureDetail.likesShort")}
+                    {yesLabel}
                   </Text>
                 </View>
               </View>
@@ -75,7 +90,7 @@ export function ApprovalIndexCard({ likes, dislikes }: Props) {
                   className="max-w-[88px] text-center text-[11px] leading-4"
                   style={{ color: APP_INK_MUTED }}
                 >
-                  {t("figureDetail.approvalYesShare")}
+                  {centerText}
                 </Text>
               </View>
 
@@ -85,7 +100,7 @@ export function ApprovalIndexCard({ likes, dislikes }: Props) {
                     {dislikes}
                   </Text>
                   <Text className="text-xs" style={{ color: APP_INK_MUTED }}>
-                    {t("figureDetail.dislikesShort")}
+                    {noLabel}
                   </Text>
                 </View>
                 <View

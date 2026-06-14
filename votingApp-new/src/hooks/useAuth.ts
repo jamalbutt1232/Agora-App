@@ -42,6 +42,9 @@ export function useCitizenLogin() {
       setSession(session, { needsProfile: false });
       void qc.removeQueries({ queryKey: ["publicFigures"] });
       void qc.removeQueries({ queryKey: ["publicFigure"] });
+      void import("./usePushNotifications").then((m) =>
+        m.registerPushNotificationsAfterLogin(),
+      );
     },
   });
 }
@@ -92,6 +95,11 @@ export function useGoogleSignIn() {
         remember,
       );
       setSession(result.session, { needsProfile: result.needsProfile });
+      if (!result.needsProfile) {
+        void import("./usePushNotifications").then((m) =>
+          m.registerPushNotificationsAfterLogin(),
+        );
+      }
     },
   });
 }
@@ -109,6 +117,9 @@ export function useCompleteGoogleProfile() {
         true,
       );
       setSession(result.session, { needsProfile: false });
+      void import("./usePushNotifications").then((m) =>
+        m.registerPushNotificationsAfterLogin(),
+      );
     },
   });
 }

@@ -39,7 +39,7 @@ const PRIMARY = colors.primary;
 const CANVAS = "#F5F2FA";
 const GENDER_NONE = "__none__";
 
-type FieldErrors = Partial<Record<"age", string>>;
+type FieldErrors = Partial<Record<"age" | "consent", string>>;
 
 export function CompleteGoogleProfileScreen() {
   const { t } = useTranslation();
@@ -50,6 +50,10 @@ export function CompleteGoogleProfileScreen() {
   const [age, setAge] = useState("");
   const [provinceId, setProvinceId] = useState("");
   const [cityId, setCityId] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [dataProcessingConsent, setDataProcessingConsent] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [notificationsConsent, setNotificationsConsent] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const completeMutation = useCompleteGoogleProfile();
@@ -110,6 +114,9 @@ export function CompleteGoogleProfileScreen() {
       appAlert(t("common.errorTitle"), t("google.genderRequired"));
       return false;
     }
+    if (!privacyAccepted || !dataProcessingConsent || !termsAccepted) {
+      next.consent = t("signup.consentRequired");
+    }
     setFieldErrors(next);
     return Object.keys(next).length === 0;
   }
@@ -127,6 +134,10 @@ export function CompleteGoogleProfileScreen() {
         gender,
         provinceID: provinceId,
         cityID: cityId,
+        privacyAccepted,
+        dataProcessingConsent,
+        termsAccepted,
+        notificationsConsent,
       });
     } catch (unknownErr) {
       const networkMsg = resolveNetworkAlertMessage(unknownErr);
@@ -230,6 +241,40 @@ export function CompleteGoogleProfileScreen() {
             variant="auth"
             loading={Boolean(provinceId && citiesQ.isFetching && !citiesQ.data?.length)}
           />
+
+          <View className="gap-3 py-2">
+            {(
+              [
+                [privacyAccepted, setPrivacyAccepted, t("signup.consentPrivacy")],
+                [dataProcessingConsent, setDataProcessingConsent, t("signup.consentDataProcessing")],
+                [termsAccepted, setTermsAccepted, t("signup.consentTerms")],
+                [notificationsConsent, setNotificationsConsent, t("signup.consentNotifications")],
+              ] as const
+            ).map(([checked, setter, label]) => (
+              <Pressable
+                key={label}
+                onPress={() => {
+                  setter(!checked);
+                  if (fieldErrors.consent) {
+                    setFieldErrors((e) => ({ ...e, consent: undefined }));
+                  }
+                }}
+                className="flex-row items-start gap-3"
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked }}
+              >
+                <MaterialIcons
+                  name={checked ? "check-box" : "check-box-outline-blank"}
+                  size={22}
+                  color={PRIMARY}
+                />
+                <Text className="flex-1 text-sm leading-5 text-neutral-700">{label}</Text>
+              </Pressable>
+            ))}
+            {fieldErrors.consent ? (
+              <Text className="text-sm text-red-600">{fieldErrors.consent}</Text>
+            ) : null}
+          </View>
 
           <PrimaryCta
             label={t("google.completeProfileSubmit")}

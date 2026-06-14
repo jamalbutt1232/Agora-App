@@ -11,6 +11,7 @@ from logic.jwt_auth import admin_token_required as token_required
 from logic.s3_storage import public_object_url, s3_bucket_name, upload_file_to_s3
 from logic.request_payload import merged_payload
 from logic.sql_validators import validate_city_ids_csv
+from logic.procedure_call import drain_stored_results
 from logic.sql_errors import log_handler_error
 
 class addQuestion(Resource):
@@ -31,24 +32,63 @@ class addQuestion(Resource):
         if not cityID or not qText or not endDate or not srbv or not resultsPublic or not details:
             return {'error': 'empty post variables'}, 400
         cityID = [int(x) for x in cityID.split(',')]
+        try:
+            results_public_bit = 1 if int(resultsPublic) else 0
+            srbv_bit = 1 if int(srbv) else 0
+        except (TypeError, ValueError):
+            return {'error': 'invalid boolean fields'}, 400
         # create connection
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         qID = 0
         # exec query
         try:
-            qID = (cursor.callproc('addQuestion', [qText, 'null', endDate, resultsPublic, srbv, 1, details, qID]))['@_addQuestion_arg8']
+            proc_args = [qText, 'null', endDate, results_public_bit, srbv_bit, 0, details, 0]
+            cursor.callproc('addQuestion', proc_args)
+            drain_stored_results(cursor)
+            qID = int(proc_args[-1] or 0)
+            if not qID:
+                cursor.execute("SELECT LAST_INSERT_ID() AS id")
+                row = cursor.fetchone()
+                qID = int(row["id"]) if row else 0
+            if not qID:
+                conn.close()
+                return {'error': 'SQL query fail'}, 500
+            try:
+                cursor.execute(
+                    """
+                    UPDATE ballot
+                    SET editorialStatus = 'pending_review', isActive = 0
+                    WHERE ballotID = %(id)s AND ballotKind = 'CONSULTATION'
+                    """,
+                    {"id": qID},
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO consultationStatusHistory (ballotID, status, note)
+                    VALUES (%(id)s, 'pending_review', 'Submitted for editorial review')
+                    """,
+                    {"id": qID},
+                )
+            except Exception:
+                cursor.execute(
+                    "UPDATE ballot SET isActive = 0 WHERE ballotID = %(id)s",
+                    {"id": qID},
+                )
             # print(qID)
             query = 'insert into ballotLocation(ballotID, cityID) values(%s, %s)'
             queryData = list([(qID, x) for x in cityID])
             cursor.executemany(query, queryData)
+            conn.commit()
         except Exception as e:
             conn.close()
             log_handler_error(e)
             return {'error': 'SQL query fail'}, 500 
         conn.close() 
         return {'rows affected': cursor.rowcount,
-                'message': 'added succesfully'}, 200
+                'message': 'submitted for review',
+                'consultationId': qID,
+                'status': 'pending_review'}, 200
 class getQuestions(Resource):
     method_decorators = [token_required]
     def post(self):

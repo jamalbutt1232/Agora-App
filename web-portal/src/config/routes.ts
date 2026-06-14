@@ -15,6 +15,11 @@ export const routes = {
     applications: "/admin/politician-applications",
     applicationDetail: (id: string | number) =>
       `/admin/politician-applications/${id}`,
+    consultations: "/admin/consultation-requests",
+    consultationDetail: (id: string | number) =>
+      `/admin/consultation-requests/${id}`,
+    polls: "/admin/poll-requests",
+    pollDetail: (id: string | number) => `/admin/poll-requests/${id}`,
     legacyNote: "/admin/legacy",
   },
 } as const;

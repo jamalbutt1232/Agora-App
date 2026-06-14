@@ -34,6 +34,7 @@ from logic.google_auth import (
 )
 from logic.jwt_auth import decode_citizen_user_id, token_required
 from logic.request_payload import merged_payload
+from logic.user_privacy import parse_gdpr_consent
 from logic.sql_errors import log_handler_error
 
 logger = logging.getLogger(__name__)
@@ -122,6 +123,10 @@ class signUp(Resource):
         if age_err:
             return {"error": age_err}, 400
 
+        consent, consent_err = parse_gdpr_consent(merged_payload(), required=True)
+        if consent_err:
+            return {"error": consent_err}, 400
+
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
 
@@ -163,8 +168,12 @@ class signUp(Resource):
         )
 
         query = """
-            INSERT INTO users (Uname, email, gender, cityID, provinceID, age, passwordHash, vCode)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO users (
+                Uname, email, gender, cityID, provinceID, age, passwordHash, vCode,
+                privacyAccepted, dataProcessingConsent, termsAccepted,
+                notificationsConsent, consentAt
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
         """
         try:
             cursor.execute(
@@ -178,6 +187,10 @@ class signUp(Resource):
                     age_int,
                     pw_str,
                     vCode,
+                    consent["privacyAccepted"],
+                    consent["dataProcessingConsent"],
+                    consent["termsAccepted"],
+                    consent["notificationsConsent"],
                 ),
             )
             conn.commit()
@@ -576,6 +589,10 @@ class completeGoogleProfile(Resource):
         if age_err:
             return {"error": age_err}, 400
 
+        consent, consent_err = parse_gdpr_consent(p, required=True)
+        if consent_err:
+            return {"error": consent_err}, 400
+
         gender_db = gender_in if gender_in and gender_in.upper() != "U" else ""
         if not gender_db:
             return {"error": "gender required"}, 400
@@ -605,7 +622,12 @@ class completeGoogleProfile(Resource):
                 """
                 UPDATE users
                 SET age = %(age)s, gender = %(gender)s,
-                    cityID = %(cityID)s, provinceID = %(provinceID)s
+                    cityID = %(cityID)s, provinceID = %(provinceID)s,
+                    privacyAccepted = %(privacyAccepted)s,
+                    dataProcessingConsent = %(dataProcessingConsent)s,
+                    termsAccepted = %(termsAccepted)s,
+                    notificationsConsent = %(notificationsConsent)s,
+                    consentAt = COALESCE(consentAt, NOW())
                 WHERE userID = %(userID)s
                 """,
                 {
@@ -614,6 +636,10 @@ class completeGoogleProfile(Resource):
                     "cityID": c_id_int,
                     "provinceID": form_prov,
                     "userID": user_id,
+                    "privacyAccepted": consent["privacyAccepted"],
+                    "dataProcessingConsent": consent["dataProcessingConsent"],
+                    "termsAccepted": consent["termsAccepted"],
+                    "notificationsConsent": consent["notificationsConsent"],
                 },
             )
             conn.commit()

@@ -185,6 +185,15 @@ def assert_safe_api_response(
         return None
 
 
+def signup_consent_fields() -> dict[str, str]:
+    return {
+        "privacyAccepted": "1",
+        "dataProcessingConsent": "1",
+        "termsAccepted": "1",
+        "notificationsConsent": "0",
+    }
+
+
 def signup_and_verify_user(
     app,
     client,
@@ -204,6 +213,7 @@ def signup_and_verify_user(
         "dob": "2000-01-15",
         "pass": password,
         "gender": "m",
+        **signup_consent_fields(),
     }
     r = form_post(client, "/auth/signup", body)
     assert r.status_code == 200, r.get_json()

@@ -1,5 +1,5 @@
 # Build and install votingApp-new on a USB-connected Android device.
-# Run from repo root:  .\scripts\android-build.ps1
+# Run from repo root:  npm run android
 
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
@@ -49,7 +49,13 @@ Write-Host "Checking device..."
 # Single ABI: faster builds and fewer Windows CMake path-length failures.
 $env:ORG_GRADLE_PROJECT_reactNativeArchitectures = "arm64-v8a"
 
-Write-Host "Applying NDK libc++ link patches..."
+Write-Host "Syncing native project from app.json (NDK pin, intent filters, plugins)..."
+npx expo prebuild --platform android --no-install
+
+Write-Host "Ensuring NDK 26.1.10909125 via android/local.properties..."
+powershell -ExecutionPolicy Bypass -File "$Root\scripts\ensure-android-ndk.ps1" -ProjectRoot $Root
+
+Write-Host "Applying Windows libc++ link patches (safety net for NDK 27 / prefabs)..."
 powershell -ExecutionPolicy Bypass -File "$Root\scripts\patch-ndk-link.ps1"
 
 Write-Host "Building and installing (expo run:android)..."

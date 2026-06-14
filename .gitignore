@@ -141,3 +141,30 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Android native builds
+**/.cxx/
+**/build/
+**/.gradle/
+
+# Expo temporary files
+votingApp-new/.tmp-expo-bundle-check/
+votingApp-new/eas-inspect/
+
+# Flutter generated files
+votingApp-master/flutter/build/
+votingApp-master/flutter/.dart_tool/
+
+# Node
+**/node_modules/
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary Office files
+~$*
+*.tmp
+
+# Logs
+*.log

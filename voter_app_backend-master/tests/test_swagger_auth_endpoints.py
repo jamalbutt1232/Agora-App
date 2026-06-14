@@ -10,6 +10,7 @@ from tests.conftest import (
     form_post,
     json_post,
     signup_and_verify_user,
+    signup_consent_fields,
 )
 
 
@@ -67,6 +68,9 @@ class TestAuthSignupVerifyLogin:
                 "dob": "2000-01-15",
                 "pass": "TestPass123!",
                 "gender": "m",
+                "privacyAccepted": "1",
+                "dataProcessingConsent": "1",
+                "termsAccepted": "1",
             },
         )
         assert r.status_code == 200
@@ -89,6 +93,7 @@ class TestAuthSignupVerifyLogin:
             "dob": "2000-01-15",
             "pass": "TestPass123!",
             "gender": "m",
+            **signup_consent_fields(),
         }
         assert form_post(client, "/auth/signup", body).status_code == 200
         r2 = form_post(client, "/auth/signup", body)
@@ -106,6 +111,7 @@ class TestAuthSignupVerifyLogin:
                 "age": "25",
                 "dob": "2000-01-15",
                 "pass": "TestPass123!",
+                **signup_consent_fields(),
             },
         )
         r = form_post(
@@ -130,6 +136,7 @@ class TestAuthSignupVerifyLogin:
                 "age": "25",
                 "dob": "2000-01-15",
                 "pass": "TestPass123!",
+                **signup_consent_fields(),
             },
         )
         row = db_fetch_one(
@@ -174,6 +181,7 @@ class TestAuthSignupVerifyLogin:
                 "age": "25",
                 "dob": "2000-01-15",
                 "pass": "TestPass123!",
+                **signup_consent_fields(),
             },
         )
         r = form_post(

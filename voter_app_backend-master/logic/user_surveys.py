@@ -80,9 +80,7 @@ class getSurveys(Resource):
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
 
-        try:
-            cursor.execute(
-                """
+        survey_select = """
                 SELECT
                     s.surveyID,
                     s.surveyText,
@@ -113,6 +111,7 @@ class getSurveys(Resource):
                     bin.cnt_yes AS count_true,
                     bin.cnt_no AS count_false
                 FROM survey s
+                INNER JOIN ballot b ON b.ballotID = s.surveyID AND b.ballotKind = 'SURVEY'
                 LEFT JOIN surveyTopic st ON st.topicID = s.topicID
                 LEFT JOIN surveyVotes uv
                     ON uv.surveyID = s.surveyID AND uv.userID = %(userid)s
@@ -140,15 +139,27 @@ class getSurveys(Resource):
                     WHERE answer IN (0, 1) OR answer IS NULL
                     GROUP BY surveyID
                 ) AS bin ON bin.surveyID = s.surveyID
+                WHERE b.isActive = 1
+                  AND COALESCE(b.editorialStatus, 'approved') = 'approved'
                 ORDER BY COALESCE(st.sortOrder, 999), s.creationdate DESC
-                """,
-                {"userid": userID},
-            )
+                """
+        survey_select_legacy = survey_select.replace(
+            "WHERE b.isActive = 1\n                  AND COALESCE(b.editorialStatus, 'approved') = 'approved'",
+            "WHERE b.isActive = 1",
+        )
+
+        try:
+            cursor.execute(survey_select, {"userid": userID})
             res = cursor.fetchall()
             conn.close()
-        except Exception as e:
-            conn.close()
-            return {"error": "SQL query fail"}, 500
+        except Exception:
+            try:
+                cursor.execute(survey_select_legacy, {"userid": userID})
+                res = cursor.fetchall()
+                conn.close()
+            except Exception:
+                conn.close()
+                return {"error": "SQL query fail"}, 500
 
         rows = [_format_survey_row(dict(r)) for r in res]
         _apply_results_visibility(rows)
@@ -181,10 +192,28 @@ class voteOnSurvey(Resource):
 
         try:
             cursor.execute(
-                "SELECT surveyID, responseType FROM survey WHERE surveyID = %(sID)s",
+                """
+                SELECT s.surveyID, s.responseType
+                FROM survey s
+                INNER JOIN ballot b ON b.ballotID = s.surveyID AND b.ballotKind = 'SURVEY'
+                WHERE s.surveyID = %(sID)s
+                  AND b.isActive = 1
+                  AND COALESCE(b.editorialStatus, 'approved') = 'approved'
+                """,
                 {"sID": sID},
             )
             survey_row = cursor.fetchone()
+            if not survey_row:
+                cursor.execute(
+                    """
+                    SELECT s.surveyID, s.responseType
+                    FROM survey s
+                    INNER JOIN ballot b ON b.ballotID = s.surveyID AND b.ballotKind = 'SURVEY'
+                    WHERE s.surveyID = %(sID)s AND b.isActive = 1
+                    """,
+                    {"sID": sID},
+                )
+                survey_row = cursor.fetchone()
             if not survey_row:
                 conn.close()
                 return {"error": "survey not found"}, 404
@@ -253,15 +282,40 @@ class getSurveyResults(Resource):
                     u.cityID,
                     u.provinceID
                 FROM survey s
+                INNER JOIN ballot b ON b.ballotID = s.surveyID AND b.ballotKind = 'SURVEY'
                 LEFT JOIN surveyVotes uv
                     ON uv.surveyID = s.surveyID AND uv.userID = %(userID)s
                 LEFT JOIN users u ON u.userID = %(userID)s
                 WHERE s.surveyID = %(sID)s
+                  AND b.isActive = 1
+                  AND COALESCE(b.editorialStatus, 'approved') = 'approved'
                 LIMIT 1
                 """,
                 {"sID": sID, "userID": userID},
             )
             meta = cursor.fetchone()
+            if not meta:
+                cursor.execute(
+                    """
+                    SELECT
+                        s.surveyID,
+                        s.responseType,
+                        s.resultsPublic,
+                        s.seeResultsbeforeVoting,
+                        CASE WHEN uv.userID IS NOT NULL THEN 1 ELSE 0 END AS user_has_voted,
+                        u.cityID,
+                        u.provinceID
+                    FROM survey s
+                    INNER JOIN ballot b ON b.ballotID = s.surveyID AND b.ballotKind = 'SURVEY'
+                    LEFT JOIN surveyVotes uv
+                        ON uv.surveyID = s.surveyID AND uv.userID = %(userID)s
+                    LEFT JOIN users u ON u.userID = %(userID)s
+                    WHERE s.surveyID = %(sID)s AND b.isActive = 1
+                    LIMIT 1
+                    """,
+                    {"sID": sID, "userID": userID},
+                )
+                meta = cursor.fetchone()
             if not meta:
                 conn.close()
                 return {"error": "survey not found"}, 404

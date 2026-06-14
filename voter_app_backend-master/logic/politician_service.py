@@ -28,6 +28,98 @@ CITIZEN_VISIBLE_FIGURE_SQL = (
 
 SELF_VOTE_ERROR = "You cannot vote on your own public profile."
 
+APPROVED_POLITICIAN_STATUS = "verified"
+SUBMISSION_DENIED_ERROR = "approved politician required"
+EXPORT_POLITICIAN_ONLY_ERROR = (
+    "Data export is available for verified politicians only."
+)
+
+
+def load_active_citizen(cursor, user_id: int) -> dict | None:
+    cursor.execute(
+        """
+        SELECT userID, email, verified, accountDeletedAt
+        FROM users
+        WHERE userID = %(id)s
+        """,
+        {"id": int(user_id)},
+    )
+    row = cursor.fetchone()
+    if not row or row.get("accountDeletedAt"):
+        return None
+    if not normalize_bit(row.get("verified")):
+        return None
+    return row
+
+
+def load_approved_politician_row(cursor, politician_id: int) -> dict | None:
+    cursor.execute(
+        """
+        SELECT *
+        FROM politicianAccount
+        WHERE politicianID = %(id)s
+          AND accountStatus = %(status)s
+        """,
+        {"id": int(politician_id), "status": APPROVED_POLITICIAN_STATUS},
+    )
+    return cursor.fetchone()
+
+
+def load_approved_politician_for_submission(cursor, auth_token: str) -> dict | None:
+    """
+    Resolve an approved politician account from a citizen JWT or politician JWT.
+    Returns None when the caller is unauthenticated or not an approved politician.
+    """
+    from logic.jwt_auth import decode_citizen_user_id, decode_politician_id
+
+    token = (auth_token or "").strip()
+    if not token:
+        return None
+
+    try:
+        politician_id = decode_politician_id(token)
+        row = load_approved_politician_row(cursor, politician_id)
+        return row
+    except ValueError:
+        pass
+    except Exception:
+        return None
+
+    try:
+        user_id = decode_citizen_user_id(token)
+    except Exception:
+        return None
+
+    citizen = load_active_citizen(cursor, user_id)
+    if not citizen:
+        return None
+
+    cursor.execute(
+        """
+        SELECT *
+        FROM politicianAccount
+        WHERE linkedUserID = %(uid)s
+          AND accountStatus = %(status)s
+        ORDER BY politicianID DESC
+        LIMIT 1
+        """,
+        {"uid": int(user_id), "status": APPROVED_POLITICIAN_STATUS},
+    )
+    return cursor.fetchone()
+
+
+def validate_submission_cities(politician_row: dict, city_ids: list[int]) -> str | None:
+    """Municipality politicians may only target their territory city."""
+    if not city_ids:
+        return "cityID required"
+    territory_type = (politician_row.get("territoryType") or "").lower()
+    territory_city = politician_row.get("territoryCityID")
+    if territory_type == "municipality" and territory_city:
+        invalid = [cid for cid in city_ids if int(cid) != int(territory_city)]
+        if invalid:
+            return "city outside politician territory"
+    return None
+
 
 def citizen_owns_verified_public_figure(
     cursor,

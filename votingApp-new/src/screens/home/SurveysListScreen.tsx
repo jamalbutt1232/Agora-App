@@ -1,7 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useMemo } from "react";
+import { useCallback, useLayoutEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   FlatList,
@@ -20,8 +20,12 @@ import {
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
 import { SkeletonList } from "../../components/skeleton";
+import { FavouriteHeartButton } from "../../components/common/FavouriteHeartButton";
+import { PoliticianSubmissionsPanel } from "../../components/politician/PoliticianSubmissionsPanel";
 import { useSurveysQuery } from "../../hooks/useSurveys";
+import { useVerifiedPolitician } from "../../hooks/useVerifiedPolitician";
 import type { HomeStackParamList } from "../../navigation/types";
+import { useMyBallotSubmissions } from "../../services/politicianSubmissionService";
 import type { SurveyListRow } from "../../services/surveyService";
 import {
   isScaleResponseType,
@@ -57,8 +61,37 @@ function formatSurveyEnd(endDate: string, locale: string): string {
 export function SurveysListScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation<Nav>();
+  const { isVerifiedPolitician } = useVerifiedPolitician();
+  const submissionsQ = useMyBallotSubmissions(isVerifiedPolitician);
   const { data, isPending, isError, error, refetch, isFetching } =
     useSurveysQuery();
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: isVerifiedPolitician
+        ? () => (
+            <Pressable
+              onPress={() => navigation.navigate("PoliticianSubmitPoll")}
+              hitSlop={12}
+              className="mr-2 h-10 w-10 items-center justify-center rounded-full active:opacity-85"
+              style={{ backgroundColor: "rgba(255,255,255,0.2)" }}
+              accessibilityRole="button"
+              accessibilityLabel={t("politicianSubmit.pollNav")}
+            >
+              <MaterialIcons name="add" size={24} color="#fff" />
+            </Pressable>
+          )
+        : undefined,
+    });
+  }, [isVerifiedPolitician, navigation, t]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isVerifiedPolitician) {
+        void submissionsQ.refetch();
+      }
+    }, [isVerifiedPolitician, submissionsQ]),
+  );
 
   const sorted = useMemo(() => {
     if (!data) return [];
@@ -150,13 +183,26 @@ export function SurveysListScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isFetching && !isPending}
-            onRefresh={() => void refetch()}
+            onRefresh={() =>
+              void Promise.all([
+                refetch(),
+                isVerifiedPolitician ? submissionsQ.refetch() : Promise.resolve(),
+              ])
+            }
             tintColor={APP_PRIMARY}
             colors={[APP_PRIMARY]}
           />
         }
         ListHeaderComponent={
-          <View className="mx-4 mb-3 mt-2 px-4 py-4" style={APP_CARD_SHELL}>
+          <>
+            {isVerifiedPolitician ? (
+              <PoliticianSubmissionsPanel
+                items={submissionsQ.data?.polls ?? []}
+                loading={submissionsQ.isPending}
+                emptyLabel={t("politicianSubmit.noPollSubmissions")}
+              />
+            ) : null}
+            <View className="mx-4 mb-3 mt-2 px-4 py-4" style={APP_CARD_SHELL}>
             <View className="mb-2 flex-row items-center justify-center gap-2">
               <MaterialIcons name="poll" size={22} color={APP_PRIMARY} />
               <Text
@@ -173,6 +219,7 @@ export function SurveysListScreen() {
               {t("surveyList.intro")}
             </Text>
           </View>
+          </>
         }
         ListEmptyComponent={
           <View className="mx-4 mt-4 p-6" style={APP_CARD_SHELL}>
@@ -211,6 +258,7 @@ export function SurveysListScreen() {
                 <Text className="flex-1 font-heading text-[16px] text-neutral-900">
                   {rowTitle(item, t)}
                 </Text>
+                <FavouriteHeartButton kind="poll" id={Number(item.surveyID)} />
                 <MaterialIcons name="chevron-right" size={24} color={APP_PRIMARY} />
               </View>
               <View className="px-4 py-3">

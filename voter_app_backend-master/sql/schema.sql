@@ -38,6 +38,13 @@ create table users(
     googleID varchar(255),
     authProvider varchar(30) default 'local',
     picture varchar(500),
+    privacyAccepted bit(1) not null default 0,
+    dataProcessingConsent bit(1) not null default 0,
+    termsAccepted bit(1) not null default 0,
+    notificationsConsent bit(1) not null default 0,
+    consentAt timestamp null,
+    optOutStats bit(1) not null default 0,
+    accountDeletedAt timestamp null,
     foreign key (provinceID) references province(provinceID) on update cascade on delete cascade,
     foreign key (cityID) references city(cityID) on update cascade on delete cascade,
 	unique(email),
@@ -105,6 +112,13 @@ create table ballot(
     seeResultsBeforeVoting bit(1),
     isActive bit(1),
     details varchar(2000),
+    editorialStatus varchar(32) not null default 'approved',
+    rejectionReason text null,
+    internalNotes text null,
+    startDate timestamp null,
+    reviewedAt timestamp null,
+    reviewedByAdminID int null,
+    submittedByPoliticianID int null,
     foreign key (topicID) references surveyTopic(topicID) on update cascade on delete set null,
     key idx_ballot_kind (ballotKind)
 );
@@ -175,6 +189,14 @@ create table publicFigureFavourites(
     primary key (userID, figureID)
 );
 
+
+create table ballotFavourites(
+    userID int,
+    ballotID int,
+    foreign key (userID) references users(userID) on update cascade on delete cascade,
+    foreign key (ballotID) references ballot(ballotID) on update cascade on delete cascade,
+    primary key (userID, ballotID)
+);
 
 create table publicFigureVotingHistory(
     historyID bigint AUTO_INCREMENT PRIMARY KEY,
@@ -249,6 +271,49 @@ create table politicianStatusHistory (
     foreign key (changedByAdminID) references admins(adminID) on update cascade on delete set null
 );
 
+-- Week 5: push notifications
+create table userDeviceToken (
+    tokenID bigint auto_increment primary key,
+    userID int not null,
+    platform varchar(16) not null default 'unknown',
+    expoPushToken varchar(512) not null,
+    updatedAt timestamp default current_timestamp on update current_timestamp,
+    unique key uq_user_expo_token (userID, expoPushToken),
+    foreign key (userID) references users(userID) on update cascade on delete cascade
+);
+
+create table userNotificationPreference (
+    userID int primary key,
+    pushEnabled bit(1) not null default 1,
+    consultationAlerts bit(1) not null default 1,
+    voteRenewalReminders bit(1) not null default 1,
+    resultsAlerts bit(1) not null default 1,
+    updatedAt timestamp default current_timestamp on update current_timestamp,
+    foreign key (userID) references users(userID) on update cascade on delete cascade
+);
+
+create table notificationLog (
+    logID bigint auto_increment primary key,
+    userID int null,
+    channel varchar(16) not null default 'push',
+    kind varchar(64) not null,
+    title nvarchar(200) null,
+    body nvarchar(500) null,
+    payload json null,
+    sentAt timestamp default current_timestamp
+);
+
+create table consultationStatusHistory (
+    historyID bigint auto_increment primary key,
+    ballotID int not null,
+    status varchar(32) not null,
+    note text null,
+    changedByAdminID int null,
+    changedAt timestamp default current_timestamp,
+    foreign key (ballotID) references ballot(ballotID) on update cascade on delete cascade,
+    foreign key (changedByAdminID) references admins(adminID) on update cascade on delete set null
+);
+
 -- Legacy API views (read-only aliases over ballot / ballotVote)
 DROP VIEW IF EXISTS questionPollVotes;
 DROP VIEW IF EXISTS surveyVotes;
@@ -262,7 +327,9 @@ SELECT ballotID AS questionPollID, titleText AS QuestionText, picture,
        endDate AS enddate,
        resultsPublic,
        seeResultsBeforeVoting AS seeResultsbeforeVoting,
-       isActive, details
+       isActive, details,
+       editorialStatus, rejectionReason, internalNotes,
+       startDate, reviewedAt, reviewedByAdminID, submittedByPoliticianID
 FROM ballot WHERE ballotKind = 'CONSULTATION';
 
 CREATE VIEW survey AS
