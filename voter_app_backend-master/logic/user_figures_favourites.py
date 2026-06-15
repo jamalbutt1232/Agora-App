@@ -13,6 +13,21 @@ from logic.sql_errors import log_handler_error
 logger = logging.getLogger(__name__)
 
 
+def _favourite_insert_message(cursor) -> str:
+    """INSERT IGNORE: rowcount 0 means duplicate primary key."""
+    return "already favourited" if cursor.rowcount == 0 else "inserted"
+
+
+def _run_favourite_insert(cursor, conn, sql: str, params: dict) -> str:
+    try:
+        cursor.execute(sql, params)
+        conn.commit()
+        return _favourite_insert_message(cursor)
+    except IntegrityError:
+        conn.rollback()
+        return "already favourited"
+
+
 def _figure_vote_flags(row: dict) -> dict:
     out = json_safe_row(row)
     out["isLiked"] = row.get("answer") is True
@@ -36,22 +51,22 @@ class addFavouritePublicFigure(Resource):
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute(
+            message = _run_favourite_insert(
+                cursor,
+                conn,
                 """
                 INSERT IGNORE INTO publicFigureFavourites(userID, figureID)
                 VALUES (%(UsID)s, %(fID)s)
                 """,
                 {"UsID": UsID, "fID": pfID},
             )
-            conn.close()
-        except IntegrityError:
-            conn.close()
-            return {"message": "already favourited"}, 200
         except Exception as e:
-            conn.close()
+            conn.rollback()
             log_handler_error(e)
             return {"error": "SQL query fail"}, 500
-        return {"message": "inserted"}, 200
+        finally:
+            conn.close()
+        return {"message": message}, 200
 
 
 class removeFavouritePublicFigure(Resource):
@@ -137,19 +152,17 @@ class addFavouriteBallot(Resource):
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
-            cursor.execute(
+            message = _run_favourite_insert(
+                cursor,
+                conn,
                 """
                 INSERT IGNORE INTO ballotFavourites(userID, ballotID)
                 VALUES (%(userID)s, %(ballotID)s)
                 """,
                 {"userID": userID, "ballotID": ballotID},
             )
-            conn.close()
-        except IntegrityError:
-            conn.close()
-            return {"message": "already favourited"}, 200
         except Exception as e:
-            conn.close()
+            conn.rollback()
             if e.__class__.__module__.startswith("mysql"):
                 logger.error(
                     "addFavouriteBallot failed errno=%s (table ballotFavourites): %s",
@@ -158,7 +171,9 @@ class addFavouriteBallot(Resource):
                 )
             log_handler_error(e)
             return {"error": "SQL query fail"}, 500
-        return {"message": "inserted"}, 200
+        finally:
+            conn.close()
+        return {"message": message}, 200
 
 
 class removeFavouriteBallot(Resource):

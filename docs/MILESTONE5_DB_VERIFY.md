@@ -136,6 +136,15 @@ mysql -u voterapp -p voterApp < 013_milestone5_schema_alignment.sql
 
 ## API smoke tests (after backend restart)
 
+**Deploy check:** If `POST /user/getAllFavourites` returns **404**, the VPS is still running an old backend build. Pull `milestone-5`, verify `logic/app_config.py` defines `mobile_payment_cancel_url`, then **full restart** (not reload):
+
+```bash
+sudo systemctl restart agora-backend
+# or: sudo systemctl restart voterapp-api
+```
+
+Run `scripts/verify_deployed_backend.sh https://api.agoraapp.tech` — routes should return **401**, not **404**.
+
 Replace `TOKEN` and `API` with production values.
 
 ### Favourites
