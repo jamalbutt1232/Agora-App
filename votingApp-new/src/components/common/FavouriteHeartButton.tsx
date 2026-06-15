@@ -2,6 +2,8 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { ActivityIndicator, Pressable } from "react-native";
 
 import { APP_PRIMARY } from "../../constants/appTheme";
+import { appAlert } from "../../utils/appAlert";
+import { getApiErrorMessage } from "../../utils/errorHandler";
 import {
   isFavourite,
   useAllFavourites,
@@ -27,7 +29,14 @@ export function FavouriteHeartButton({ kind, id, size = 22, className }: Props) 
       onPress={(e) => {
         e?.stopPropagation?.();
         if (busy) return;
-        toggleMut.mutate({ kind, id, favourited: active });
+        toggleMut.mutate(
+          { kind, id, favourited: active },
+          {
+            onError: (error) => {
+              appAlert("Something went wrong", getApiErrorMessage(error));
+            },
+          },
+        );
       }}
       hitSlop={10}
       className={`items-center justify-center rounded-full p-1 active:opacity-80 ${className ?? ""}`}

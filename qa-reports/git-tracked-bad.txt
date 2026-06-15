@@ -1,0 +1,16 @@
+﻿votingApp-master/android/build/reports/problems/problems-report.html
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/Braintree.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/BraintreeDropIn-BraintreeDropIn-Localization.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/BraintreeDropIn.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/Flutter.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/Flutter.build/dgph~
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/Pods-Runner.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/Pods-Runner.build/dgph~
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/email_launcher.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/email_launcher.build/dgph~
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/flutter_braintree.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/image_picker.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/image_picker.build/dgph~
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/shared_preferences.build/dgph
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/shared_preferences.build/dgph~
+votingApp-master/ios/build/Pods.build/Release-iphonesimulator/webview_flutter_wkwebview.build/dgph

@@ -1,4 +1,6 @@
 """Citizen API — favourite public figures."""
+import logging
+
 from flask_restful import Resource
 from mysql.connector.errors import IntegrityError
 
@@ -7,6 +9,8 @@ from logic.json_safe import json_safe_data, json_safe_row
 from logic.jwt_auth import token_required
 from logic.request_payload import merged_payload
 from logic.sql_errors import log_handler_error
+
+logger = logging.getLogger(__name__)
 
 
 def _figure_vote_flags(row: dict) -> dict:
@@ -146,6 +150,12 @@ class addFavouriteBallot(Resource):
             return {"message": "already favourited"}, 200
         except Exception as e:
             conn.close()
+            if e.__class__.__module__.startswith("mysql"):
+                logger.error(
+                    "addFavouriteBallot failed errno=%s (table ballotFavourites): %s",
+                    getattr(e, "errno", None),
+                    e,
+                )
             log_handler_error(e)
             return {"error": "SQL query fail"}, 500
         return {"message": "inserted"}, 200

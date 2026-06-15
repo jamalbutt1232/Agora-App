@@ -1,0 +1,75 @@
+
+=== 1. git branch --show-current ===
+
+milestone-5
+
+=== 2. git status -sb ===
+
+## milestone-5
+ m votingApp-master/flutter
+ M votingApp-new/.easignore
+ D "~$ora' text book.odt"
+?? qa-audit-output.txt
+?? qa-reports/
+
+=== 3. git diff --cached --name-only ===
+
+
+
+=== 4. git log --oneline -20 ===
+
+f6ac75b Fix EAS build by excluding Android local properties
+9b9975b Milestone 5: GDPR, notifications, moderation, Stripe mobile payments, favourites, rankings and politician enhancements
+88bde34 Updated Trend Charts
+8697283 Fixed web issues
+8f24a2d Fixed repetative voting UI
+10f039d Fixed security issues and added middleware
+86a1234 Fixed Bugs
+6ea6026 Stripe Testing Done
+a39ce5f Adding Stripe integeration
+27f3563 Adding Policitian Registeration
+39b7db0 Milestone 4 politician portal and verification flow
+f0b1508 Update Schema voting, demo seed, and vote update logic
+d7b9942 fixed bugs
+cd06007 Milestone 3: Added 1-5 rating cards
+1164089 Milestone 2: Added UI, Fixed Bugs, Done Testing
+918c8ad Milestone 2: Added UI, Fixed Bugs, Done Testing
+ae11e15 Milestone 2: Added UI, Fixed Bugs, Done Testing
+0aab250 Milestone 1: Flutter to React Native migration
+c741b29 Milestone 1: Flutter to React Native migration
+26025c6 Initial commit
+
+=== 5. git log milestone-5 --oneline -10 ===
+
+f6ac75b Fix EAS build by excluding Android local properties
+9b9975b Milestone 5: GDPR, notifications, moderation, Stripe mobile payments, favourites, rankings and politician enhancements
+88bde34 Updated Trend Charts
+8697283 Fixed web issues
+8f24a2d Fixed repetative voting UI
+10f039d Fixed security issues and added middleware
+86a1234 Fixed Bugs
+6ea6026 Stripe Testing Done
+a39ce5f Adding Stripe integeration
+27f3563 Adding Policitian Registeration
+
+=== 6. git ls-files | findstr /i "node_modules .env eas-inspect .cxx sk_test whsec_" ===
+
+
+
+=== 7. git diff --stat HEAD ===
+
+ votingApp-master/flutter |   0
+ votingApp-new/.easignore |  10 ++++++++++
+ ~$ora' text book.odt     | Bin 162 -> 0 bytes
+ 3 files changed, 10 insertions(+)
+
+=== 8. git rev-parse HEAD ===
+
+f6ac75b1d1d3e1cebe08018e896b4187721702a6
+
+=== 9. git log -1 --format="%H %ci %s" ===
+
+f6ac75b1d1d3e1cebe08018e896b4187721702a6 2026-06-14 11:13:21 +0500 Fix EAS build by excluding Android local properties
+
+=== 10. pytest (voter_app_backend-master) ===
+

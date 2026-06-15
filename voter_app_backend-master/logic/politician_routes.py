@@ -173,6 +173,13 @@ class PoliticianSignup(Resource):
             )
             conn.commit()
         except Exception as exc:
+            conn.rollback()
+            if isinstance(exc, Exception) and exc.__class__.__module__.startswith("mysql"):
+                logger.error(
+                    "Politician signup database error errno=%s: %s",
+                    getattr(exc, "errno", None),
+                    exc,
+                )
             logger.exception("Politician signup failed")
             log_handler_error(exc)
             return {"error": "registration failed"}, 500

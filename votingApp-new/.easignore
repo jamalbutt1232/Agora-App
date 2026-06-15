@@ -92,3 +92,13 @@ eas-inspect/
 tmp/
 temp/
 .cache/
+
+
+android/local.properties
+android/.cxx/
+android/app/.cxx/
+android/build/
+android/app/build/
+eas-inspect/
+.tmp-expo-bundle-check/
+*.zip
