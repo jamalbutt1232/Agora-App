@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { ApplicationsTable } from "@/components/admin/applications-table";
 import { LoadingBlock, ErrorState } from "@/components/common/state-messages";
 import { fetchPoliticianApplications } from "@/lib/api/politician";
+import { safeFilter, toArray } from "@/lib/api/normalize";
 import { getAdminToken } from "@/lib/auth/session";
 import type {
   PoliticianApplication,
@@ -32,26 +33,30 @@ export default function PoliticianApplicationsPage() {
     const token = getAdminToken();
     if (!token) return;
     fetchPoliticianApplications(token)
-      .then(setRows)
+      .then((data) => setRows(toArray<PoliticianApplication>(data)))
       .catch((e) =>
         setError(e instanceof Error ? e.message : "Failed to load applications"),
       )
       .finally(() => setLoading(false));
   }, []);
 
-  const filtered = useMemo(() => {
-    return rows.filter((r) => {
-      if (statusFilter !== "all" && r.status !== statusFilter) return false;
-      if (paymentFilter !== "all" && r.paymentStatus !== paymentFilter) return false;
-      if (!search.trim()) return true;
-      const q = search.toLowerCase();
-      return (
-        r.fullName.toLowerCase().includes(q) ||
-        r.email.toLowerCase().includes(q) ||
-        r.role.toLowerCase().includes(q)
-      );
-    });
-  }, [rows, statusFilter, paymentFilter, search]);
+  const filtered = useMemo(
+    () =>
+      safeFilter<PoliticianApplication>(rows, (r) => {
+        if (statusFilter !== "all" && r.status !== statusFilter) return false;
+        if (paymentFilter !== "all" && r.paymentStatus !== paymentFilter) {
+          return false;
+        }
+        if (!search.trim()) return true;
+        const q = search.toLowerCase();
+        return (
+          (r.fullName ?? "").toLowerCase().includes(q) ||
+          (r.email ?? "").toLowerCase().includes(q) ||
+          (r.role ?? "").toLowerCase().includes(q)
+        );
+      }),
+    [rows, statusFilter, paymentFilter, search],
+  );
 
   return (
     <div className="space-y-6">

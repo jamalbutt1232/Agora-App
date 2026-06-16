@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { LoadingBlock, ErrorState } from "@/components/common/state-messages";
 import { fetchPollRequests } from "@/lib/api/polls";
+import { safeFilter, toArray } from "@/lib/api/normalize";
 import { getAdminToken } from "@/lib/auth/session";
 import { routes } from "@/config/routes";
 import {
@@ -29,18 +30,19 @@ export default function PollRequestsPage() {
     const token = getAdminToken();
     if (!token) return;
     fetchPollRequests(token, { status: statusFilter, search })
-      .then(setRows)
+      .then((data) => setRows(toArray<PollRequest>(data)))
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load polls"))
       .finally(() => setLoading(false));
   }, [statusFilter, search]);
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return rows;
+    if (!search.trim()) return toArray<PollRequest>(rows);
     const q = search.toLowerCase();
-    return rows.filter(
+    return safeFilter<PollRequest>(
+      rows,
       (r) =>
-        r.title.toLowerCase().includes(q) ||
-        r.details.toLowerCase().includes(q) ||
+        (r.title ?? "").toLowerCase().includes(q) ||
+        (r.details ?? "").toLowerCase().includes(q) ||
         (r.politician?.fullName ?? "").toLowerCase().includes(q),
     );
   }, [rows, search]);

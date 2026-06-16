@@ -1,9 +1,18 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function LoadingBlock({ rows = 3 }: { rows?: number }) {
+export function LoadingBlock({
+  rows = 3,
+  label,
+}: {
+  rows?: number;
+  label?: string;
+}) {
   return (
     <div className="space-y-3">
+      {label ? (
+        <p className="text-sm text-muted-foreground">{label}</p>
+      ) : null}
       {Array.from({ length: rows }).map((_, i) => (
         <Skeleton key={i} className="h-10 w-full" />
       ))}

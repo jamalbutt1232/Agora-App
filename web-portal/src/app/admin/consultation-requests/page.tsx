@@ -8,6 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { LoadingBlock, ErrorState } from "@/components/common/state-messages";
 import { fetchConsultationRequests } from "@/lib/api/consultations";
+import { safeFilter, safeJoin, toArray } from "@/lib/api/normalize";
 import { getAdminToken } from "@/lib/auth/session";
 import { routes } from "@/config/routes";
 import {
@@ -29,7 +30,7 @@ export default function ConsultationRequestsPage() {
     const token = getAdminToken();
     if (!token) return;
     fetchConsultationRequests(token, { status: statusFilter, search })
-      .then(setRows)
+      .then((data) => setRows(toArray<ConsultationRequest>(data)))
       .catch((e) =>
         setError(e instanceof Error ? e.message : "Failed to load consultations"),
       )
@@ -37,12 +38,13 @@ export default function ConsultationRequestsPage() {
   }, [statusFilter, search]);
 
   const filtered = useMemo(() => {
-    if (!search.trim()) return rows;
+    if (!search.trim()) return toArray<ConsultationRequest>(rows);
     const q = search.toLowerCase();
-    return rows.filter(
+    return safeFilter<ConsultationRequest>(
+      rows,
       (r) =>
-        r.title.toLowerCase().includes(q) ||
-        r.details.toLowerCase().includes(q),
+        (r.title ?? "").toLowerCase().includes(q) ||
+        (r.details ?? "").toLowerCase().includes(q),
     );
   }, [rows, search]);
 
@@ -135,7 +137,9 @@ export default function ConsultationRequestsPage() {
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{row.endDate || "—"}</td>
                   <td className="px-4 py-3 text-muted-foreground">
-                    {row.cityIds.length ? row.cityIds.join(", ") : "—"}
+                    {(toArray(row.cityIds).length
+                      ? safeJoin(row.cityIds)
+                      : "—")}
                   </td>
                 </tr>
               ))

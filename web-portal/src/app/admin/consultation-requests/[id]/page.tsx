@@ -25,7 +25,11 @@ import {
   consultationStatusLabels,
   consultationStatusVariants,
 } from "@/lib/constants/consultation-status";
-import type { ConsultationRequestDetail } from "@/types/consultation";
+import type {
+  ConsultationRequestDetail,
+  ConsultationStatusHistoryEntry,
+} from "@/types/consultation";
+import { safeJoin, toArray } from "@/lib/api/normalize";
 
 export default function ConsultationRequestDetailPage() {
   const params = useParams();
@@ -128,7 +132,7 @@ export default function ConsultationRequestDetailPage() {
           ) : null}
           <p><span className="font-medium">Details:</span> {item.details || "—"}</p>
           <p><span className="font-medium">End date:</span> {item.endDate || "—"}</p>
-          <p><span className="font-medium">City IDs:</span> {item.cityIds.join(", ") || "—"}</p>
+          <p><span className="font-medium">City IDs:</span> {safeJoin(item.cityIds) || "—"}</p>
           <p>
             <span className="font-medium">Results public:</span>{" "}
             {item.resultsPublic ? "Yes" : "No"}
@@ -145,13 +149,13 @@ export default function ConsultationRequestDetailPage() {
         </CardContent>
       </Card>
 
-      {item.history.length > 0 ? (
+      {toArray<ConsultationStatusHistoryEntry>(item.history).length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle>Status history</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            {item.history.map((h, i) => (
+            {toArray<ConsultationStatusHistoryEntry>(item.history).map((h, i) => (
               <div key={i} className="rounded-md border px-3 py-2">
                 <p className="font-medium">{h.status}</p>
                 <p className="text-muted-foreground">{h.changedAt}</p>

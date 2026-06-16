@@ -13,9 +13,11 @@ import {
 } from "@/lib/constants/verification-status";
 import { routes } from "@/config/routes";
 import type { PoliticianApplication } from "@/types/politician";
+import { toArray } from "@/lib/api/normalize";
 
 export function ApplicationsTable({ rows }: { rows: PoliticianApplication[] }) {
-  if (rows.length === 0) {
+  const safeRows = toArray<PoliticianApplication>(rows);
+  if (safeRows.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">No applications match your filters.</p>
     );
@@ -37,7 +39,7 @@ export function ApplicationsTable({ rows }: { rows: PoliticianApplication[] }) {
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => {
+          {safeRows.map((row) => {
             const payment = normalizePaymentStatus(row.paymentStatus);
             return (
             <tr key={row.id} className="border-b last:border-0">

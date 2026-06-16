@@ -1,16 +1,18 @@
 /**
  * Politician + admin verification API — Milestone 4 (real backend).
  */
+import type { PoliticianApplicationDetail } from "@/types/admin";
+import { normalizePaymentStatus } from "@/lib/constants/payment-status";
 import type {
   PoliticianApplication,
+  PoliticianPaymentStatus,
   PoliticianSession,
   PoliticianSignupPayload,
   PoliticianVerificationStatus,
+  TerritoryType,
 } from "@/types/politician";
-import type { PoliticianApplicationDetail } from "@/types/admin";
-import { normalizePaymentStatus } from "@/lib/constants/payment-status";
-import type { PoliticianPaymentStatus } from "@/types/politician";
 import { apiFormPost, apiGet, apiJson } from "./client";
+import { asArray, asBool, asString } from "./normalize";
 
 function mapApplication<T extends { paymentStatus?: string | PoliticianPaymentStatus }>(
   row: T,
@@ -18,6 +20,45 @@ function mapApplication<T extends { paymentStatus?: string | PoliticianPaymentSt
   return {
     ...row,
     paymentStatus: normalizePaymentStatus(row.paymentStatus),
+  };
+}
+
+function normalizeApplication(raw: unknown): PoliticianApplication {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return mapApplication({
+    id: Number(r.id) || 0,
+    fullName: asString(r.fullName),
+    email: asString(r.email),
+    role: asString(r.role),
+    organization: asString(r.organization),
+    territoryType: asString(r.territoryType, "municipality") as TerritoryType,
+    territoryLabel: asString(r.territoryLabel),
+    officialSourceUrl:
+      r.officialSourceUrl == null ? null : asString(r.officialSourceUrl),
+    status: asString(r.status, "payment_pending") as PoliticianVerificationStatus,
+    paymentStatus: normalizePaymentStatus(r.paymentStatus as string | undefined),
+    paidAt: r.paidAt == null ? null : asString(r.paidAt),
+    submittedAt: asString(r.submittedAt),
+    decisionAt: r.decisionAt == null ? null : asString(r.decisionAt),
+    internalNotes: r.internalNotes == null ? null : asString(r.internalNotes),
+    paymentReference:
+      r.paymentReference == null ? null : asString(r.paymentReference),
+    figureId: r.figureId == null ? null : Number(r.figureId) || null,
+  });
+}
+
+function normalizeApplicationDetail(raw: unknown): PoliticianApplicationDetail {
+  const base = normalizeApplication(raw);
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    ...base,
+    slaDueAt: r.slaDueAt == null ? undefined : asString(r.slaDueAt),
+    slaOverdue: asBool(r.slaOverdue),
+    history: asArray<{
+      at: string;
+      status: PoliticianVerificationStatus;
+      note?: string;
+    }>(r.history),
   };
 }
 
@@ -46,10 +87,10 @@ export async function fetchPoliticianProfile(
 export async function fetchPoliticianStatus(
   token: string,
 ): Promise<PoliticianApplicationDetail> {
-  const detail = await apiGet<PoliticianApplicationDetail>("/politician/status", {
+  const detail = await apiGet<unknown>("/politician/status", {
     token,
   });
-  return mapApplication(detail);
+  return normalizeApplicationDetail(detail);
 }
 
 export async function createPoliticianPaymentSession(
@@ -98,22 +139,22 @@ export async function fetchPoliticianApplications(
     params.set("search", filters.search.trim());
   }
   const qs = params.toString();
-  const rows = await apiGet<PoliticianApplication[]>(
+  const data = await apiGet<unknown>(
     `/admin/politician-applications${qs ? `?${qs}` : ""}`,
     { token: adminToken },
   );
-  return rows.map(mapApplication);
+  return asArray<unknown>(data).map(normalizeApplication);
 }
 
 export async function fetchPoliticianApplicationDetail(
   adminToken: string,
   id: number,
 ): Promise<PoliticianApplicationDetail> {
-  const detail = await apiGet<PoliticianApplicationDetail>(
+  const detail = await apiGet<unknown>(
     `/admin/politician-applications/${id}`,
     { token: adminToken },
   );
-  return mapApplication(detail);
+  return normalizeApplicationDetail(detail);
 }
 
 export async function submitApplicationDecision(
@@ -123,10 +164,10 @@ export async function submitApplicationDecision(
   internalNotes?: string,
 ): Promise<PoliticianApplicationDetail> {
   const path = `/admin/politician-applications/${applicationId}/${action === "request_changes" ? "request-changes" : action}`;
-  return apiJson<PoliticianApplicationDetail>(path, {
+  return apiJson<unknown>(path, {
     token: adminToken,
     json: { internalNotes: internalNotes ?? "" },
-  });
+  }).then(normalizeApplicationDetail);
 }
 
 /** Dev/testing only until Stripe webhook marks payment. */
@@ -134,8 +175,8 @@ export async function markApplicationPaid(
   adminToken: string,
   applicationId: number,
 ): Promise<PoliticianApplicationDetail> {
-  return apiJson<PoliticianApplicationDetail>(
+  return apiJson<unknown>(
     `/admin/politician-applications/${applicationId}/mark-paid`,
     { token: adminToken },
-  );
+  ).then(normalizeApplicationDetail);
 }

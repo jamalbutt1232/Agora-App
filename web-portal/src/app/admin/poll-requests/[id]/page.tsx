@@ -22,7 +22,11 @@ import {
   consultationStatusLabels,
   consultationStatusVariants,
 } from "@/lib/constants/consultation-status";
-import type { PollRequestDetail } from "@/types/consultation";
+import type {
+  ConsultationStatusHistoryEntry,
+  PollRequestDetail,
+} from "@/types/consultation";
+import { toArray } from "@/lib/api/normalize";
 
 export default function PollRequestDetailPage() {
   const params = useParams();
@@ -140,13 +144,13 @@ export default function PollRequestDetailPage() {
         </CardContent>
       </Card>
 
-      {item.history.length > 0 ? (
+      {toArray<ConsultationStatusHistoryEntry>(item.history).length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle>Status history</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            {item.history.map((h, i) => (
+            {toArray<ConsultationStatusHistoryEntry>(item.history).map((h, i) => (
               <div key={i} className="rounded-md border px-3 py-2">
                 <p className="font-medium">{h.status}</p>
                 <p className="text-muted-foreground">{h.changedAt}</p>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils/cn";
+import { toArray } from "@/lib/api/normalize";
 
 export type NavItem = {
   href: string;
@@ -18,6 +19,7 @@ type Props = {
 
 export function Sidebar({ title, items, footer }: Props) {
   const pathname = usePathname();
+  const navItems = toArray<NavItem>(items);
 
   return (
     <aside className="flex h-full w-64 flex-col border-r bg-card">
@@ -26,7 +28,7 @@ export function Sidebar({ title, items, footer }: Props) {
         <p className="text-xs text-muted-foreground">Agora portal</p>
       </div>
       <nav className="flex-1 space-y-1 p-3">
-        {items.map((item) => {
+        {navItems.map((item) => {
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
