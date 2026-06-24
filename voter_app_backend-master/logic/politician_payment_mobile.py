@@ -152,6 +152,15 @@ class CitizenPoliticianPaymentCheckout(Resource):
             except (TypeError, ValueError):
                 return {"error": "invalid applicationId"}, 400
 
+        success_url = body.get("successUrl") or body.get("success_url")
+        cancel_url = body.get("cancelUrl") or body.get("cancel_url")
+        if success_url is not None and not isinstance(success_url, str):
+            return {"error": "invalid successUrl"}, 400
+        if cancel_url is not None and not isinstance(cancel_url, str):
+            return {"error": "invalid cancelUrl"}, 400
+        if (success_url and not cancel_url) or (cancel_url and not success_url):
+            return {"error": "successUrl and cancelUrl must be provided together"}, 400
+
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
@@ -169,7 +178,12 @@ class CitizenPoliticianPaymentCheckout(Resource):
         finally:
             conn.close()
 
-        result = create_politician_checkout_session(politician_id, client="mobile")
+        result = create_politician_checkout_session(
+            politician_id,
+            client="mobile",
+            success_url=success_url,
+            cancel_url=cancel_url,
+        )
         if not result.get("ok"):
             err = result.get("error") or "checkout failed"
             if result.get("alreadyPaid"):

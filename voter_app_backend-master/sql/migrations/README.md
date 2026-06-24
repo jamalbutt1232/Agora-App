@@ -19,6 +19,7 @@ Run in order when upgrading an old `voterApp` database:
 | 11 | `011_recreate_compatibility_views.sql` | Repair `questionPoll` / `survey` views |
 | 12 | `012_ballot_favourites.sql` | `ballotFavourites` table |
 | 13 | `013_milestone5_schema_alignment.sql` | **Production catch-up** — idempotent M5 alignment |
+| 14 | `014_week6_politician_premium.sql` | Politician Premium subscription columns + history table |
 
 See also [docs/MILESTONE5_DB_VERIFY.md](../../docs/MILESTONE5_DB_VERIFY.md) for Linux table-name checks.
 

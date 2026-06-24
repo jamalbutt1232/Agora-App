@@ -18,6 +18,7 @@ import { PoliticianSubmitPollScreen } from "../screens/home/PoliticianSubmitPoll
 import { RankingsScreen } from "../screens/home/RankingsScreen";
 import { FavouritesScreen } from "../screens/home/FavouritesScreen";
 import { PremiumScreen } from "../screens/home/PremiumScreen";
+import { PremiumMapScreen } from "../screens/premium/PremiumMapScreen";
 import { PoliticianDashboardScreen } from "../screens/politician/PoliticianDashboardScreen";
 import { ProfileScreen } from "../screens/home/ProfileScreen";
 import { QuestionDetailScreen } from "../screens/home/QuestionDetailScreen";
@@ -153,6 +154,11 @@ export function HomeStackNavigator() {
         name="Premium"
         component={PremiumScreen}
         options={{ title: t("drawer.premium") }}
+      />
+      <Stack.Screen
+        name="PremiumMap"
+        component={PremiumMapScreen}
+        options={{ title: "Map analytics" }}
       />
       <Stack.Screen
         name="Stub"

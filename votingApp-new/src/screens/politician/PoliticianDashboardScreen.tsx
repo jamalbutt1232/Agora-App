@@ -1,23 +1,20 @@
-import { MaterialIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, Text, useWindowDimensions, View } from "react-native";
 
+import { AnalyticsSectionHeader } from "../../components/analytics/AnalyticsSectionHeader";
+import { EmptyStateCard } from "../../components/analytics/EmptyStateCard";
+import { StatCard } from "../../components/analytics/StatCard";
 import { ApprovalIndexCard } from "../../components/charts/ApprovalIndexCard";
 import { ScaleDistributionCard } from "../../components/charts/ScaleDistributionCard";
 import { TrendBarChart } from "../../components/charts/TrendBarChart";
-import { CardSectionHeader } from "../../components/ui/CardSectionHeader";
 import { DetailScreenLayout } from "../../components/ui/DetailScreenLayout";
 import { PrimaryCta } from "../../components/ui/PrimaryCta";
 import { StateCard } from "../../components/ui/StateCard";
-import {
-  APP_CARD_SHELL,
-  APP_INK_MUTED,
-  APP_PRIMARY,
-  APP_SURFACE_LAVENDER,
-} from "../../constants/appTheme";
+import { APP_CARD_SHELL } from "../../constants/appTheme";
+import { APP_PRIMARY } from "../../constants/appTheme";
 import { useVerifiedPolitician } from "../../hooks/useVerifiedPolitician";
 import type { HomeStackParamList } from "../../navigation/types";
 import {
@@ -25,34 +22,85 @@ import {
   type PoliticianDashboardConsultation,
   type PoliticianDashboardPoll,
 } from "../../services/politicianDashboardService";
-import { trendRowsToMerged } from "../../utils/publicFigureCharts";
+import type { PremiumAnalyticsSection } from "../../types/premiumNavigation";
 import { isScaleResponseType } from "../../types/surveyResponses";
+import { trendRowsToMerged } from "../../utils/publicFigureCharts";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
-function InsightsButton({ onPress }: { onPress: () => void }) {
+function hasTrendActivity(trend: { freq?: number }[]): boolean {
+  return trend.some((row) => (row.freq ?? 0) > 0);
+}
+
+function pickTopConsultation(items: PoliticianDashboardConsultation[]) {
+  if (items.length === 0) return null;
+  return [...items].sort((a, b) => b.votes.totalVotes - a.votes.totalVotes)[0];
+}
+
+function pickTopPoll(items: PoliticianDashboardPoll[]) {
+  if (items.length === 0) return null;
+  return [...items].sort((a, b) => b.votes.totalVotes - a.votes.totalVotes)[0];
+}
+
+function DashboardSection({
+  title,
+  summary,
+  emptyTitle,
+  emptyMessage,
+  hasData,
+  stats,
+  chart,
+  analyticsSection,
+}: {
+  title: string;
+  summary: string;
+  emptyTitle: string;
+  emptyMessage: string;
+  hasData: boolean;
+  stats?: ReactNode;
+  chart?: ReactNode;
+  analyticsSection: PremiumAnalyticsSection;
+}) {
   const { t } = useTranslation();
+  const navigation = useNavigation<Nav>();
+
   return (
-    <View className="mt-3 px-1">
-      <PrimaryCta
-        label={t("politicianDashboard.seeInsights")}
-        onPress={onPress}
-        icon="workspace-premium"
-        variant="outline"
-        className="h-[48px] w-full"
-      />
+    <View className="mb-6">
+      <AnalyticsSectionHeader title={title} summary={summary} />
+      <View style={APP_CARD_SHELL} className="p-4">
+        {!hasData ? (
+          <EmptyStateCard icon="insights" title={emptyTitle} message={emptyMessage} />
+        ) : (
+          <>
+            {stats}
+            {chart}
+          </>
+        )}
+        <View className="mt-4">
+          <PrimaryCta
+            label={t("politicianDashboard.seeInsights")}
+            onPress={() =>
+              navigation.navigate("Premium", {
+                section: analyticsSection,
+                origin: "dashboard",
+              })
+            }
+            icon="workspace-premium"
+            variant="outline"
+            className="h-[48px] w-full"
+          />
+        </View>
+      </View>
     </View>
   );
 }
 
-function ConsultationChart({ item }: { item: PoliticianDashboardConsultation }) {
+function ConsultationPreview({ item }: { item: PoliticianDashboardConsultation }) {
   const { t } = useTranslation();
   const { yesVotes, noVotes } = item.votes;
   return (
-    <View className="mb-4">
-      <Text className="mb-2 px-1 font-heading text-[16px] text-neutral-900">
-        {item.title}
-      </Text>
+    <View>
+      <Text className="mb-2 font-heading text-[15px] text-neutral-900">{item.title}</Text>
       <ApprovalIndexCard
         likes={yesVotes}
         dislikes={noVotes}
@@ -65,15 +113,15 @@ function ConsultationChart({ item }: { item: PoliticianDashboardConsultation }) 
   );
 }
 
-function PollChart({ item }: { item: PoliticianDashboardPoll }) {
+function PollPreview({ item }: { item: PoliticianDashboardPoll }) {
   const { t } = useTranslation();
   const scale = isScaleResponseType(item.responseType);
   const { yesVotes, noVotes, totalVotes, avgRating, count1, count2, count3, count4, count5 } =
     item.votes;
 
   return (
-    <View className="mb-4">
-      <Text className="mb-2 px-1 font-heading text-[16px] text-neutral-900">
+    <View>
+      <Text className="mb-2 font-heading text-[15px] text-neutral-900">
         {item.title || item.questionText}
       </Text>
       {scale ? (
@@ -81,13 +129,7 @@ function PollChart({ item }: { item: PoliticianDashboardPoll }) {
           title={t("politicianDashboard.pollVotesTitle")}
           avgRating={avgRating}
           totalVotes={totalVotes}
-          counts={[
-            count1 ?? 0,
-            count2 ?? 0,
-            count3 ?? 0,
-            count4 ?? 0,
-            count5 ?? 0,
-          ]}
+          counts={[count1 ?? 0, count2 ?? 0, count3 ?? 0, count4 ?? 0, count5 ?? 0]}
         />
       ) : (
         <ApprovalIndexCard
@@ -105,9 +147,8 @@ function PollChart({ item }: { item: PoliticianDashboardPoll }) {
 
 export function PoliticianDashboardScreen() {
   const { t } = useTranslation();
-  const navigation = useNavigation<Nav>();
   const { width } = useWindowDimensions();
-  const chartW = Math.max(200, width - 40);
+  const chartW = Math.max(200, width - 72);
   const { isVerifiedPolitician, loading: politicianLoading } = useVerifiedPolitician();
   const dashboardQ = usePoliticianDashboard(isVerifiedPolitician);
 
@@ -115,10 +156,6 @@ export function PoliticianDashboardScreen() {
     () => trendRowsToMerged(dashboardQ.data?.publicFigure?.trend ?? []),
     [dashboardQ.data?.publicFigure?.trend],
   );
-
-  function openPremium() {
-    navigation.navigate("Premium");
-  }
 
   if (politicianLoading || dashboardQ.isPending) {
     return (
@@ -162,78 +199,119 @@ export function PoliticianDashboardScreen() {
   const pf = dashboardQ.data?.publicFigure;
   const consultations = dashboardQ.data?.consultations ?? [];
   const polls = dashboardQ.data?.polls ?? [];
+  const topConsultation = pickTopConsultation(consultations);
+  const topPoll = pickTopPoll(polls);
+
+  const pfHasVotes = pf ? pf.likes + pf.dislikes > 0 : false;
+  const pfHasTrend = pf ? hasTrendActivity(pf.trend) : false;
+
+  const consultationVotes = consultations.reduce((sum, item) => sum + item.votes.totalVotes, 0);
+  const pollVotes = polls.reduce((sum, item) => sum + item.votes.totalVotes, 0);
 
   return (
     <DetailScreenLayout paddingBottom={36}>
-      <View className="mb-4 overflow-hidden" style={APP_CARD_SHELL}>
-        <View
-          className="px-4 py-3"
-          style={{ backgroundColor: APP_SURFACE_LAVENDER }}
-        >
-          <Text className="text-center font-heading text-base" style={{ color: APP_PRIMARY }}>
-            {t("politicianDashboard.intro")}
-          </Text>
-        </View>
-      </View>
+      <DashboardSection
+        title={t("politicianDashboard.publicFigureSection")}
+        summary={t("politicianDashboard.votesSectionSummary")}
+        emptyTitle={t("politicianDashboard.emptyVotesTitle")}
+        emptyMessage={t("politicianDashboard.emptyVotesBody")}
+        hasData={Boolean(pf && (pfHasVotes || pfHasTrend))}
+        analyticsSection="votes"
+        stats={
+          pf ? (
+            <View className="mb-3 flex-row flex-wrap gap-2">
+              <StatCard label={t("figureDetail.likesShort")} value={String(pf.likes)} />
+              <StatCard label={t("figureDetail.dislikesShort")} value={String(pf.dislikes)} />
+              <StatCard
+                label={t("politicianDashboard.goldenVotesLabel")}
+                value={String(pf.goldenVotes)}
+              />
+            </View>
+          ) : null
+        }
+        chart={
+          pf && pfHasTrend ? (
+            <View className="mt-2">
+              {pf.name ? (
+                <Text className="mb-2 font-heading text-[15px] text-neutral-900">{pf.name}</Text>
+              ) : null}
+              <TrendBarChart data={trendMerged} width={chartW} height={300} embedded />
+            </View>
+          ) : pf && pfHasVotes ? (
+            <View className="mt-2">
+              <ApprovalIndexCard likes={pf.likes} dislikes={pf.dislikes} />
+            </View>
+          ) : null
+        }
+      />
 
-      <CardSectionHeader title={t("politicianDashboard.publicFigureSection")} />
-      {pf ? (
-        <View className="mb-6">
-          <Text className="mb-2 px-1 font-heading text-[17px] text-neutral-900">
-            {pf.name}
-          </Text>
-          <ApprovalIndexCard likes={pf.likes} dislikes={pf.dislikes} />
-          <View className="mt-4">
-            <TrendBarChart data={trendMerged} width={chartW} height={360} embedded />
+      <DashboardSection
+        title={t("politicianDashboard.consultationsSection")}
+        summary={t("politicianDashboard.consultationsSectionSummary")}
+        emptyTitle={t("politicianDashboard.emptyConsultationsTitle")}
+        emptyMessage={t("politicianDashboard.emptyConsultationsBody")}
+        hasData={consultations.length > 0}
+        analyticsSection="consultations"
+        stats={
+          consultations.length > 0 ? (
+          <View className="mb-3 flex-row flex-wrap gap-2">
+            <StatCard
+              label={t("politicianDashboard.publishedCountLabel")}
+              value={String(consultations.length)}
+            />
+            <StatCard
+              label={t("politicianDashboard.totalResponsesLabel")}
+              value={String(consultationVotes)}
+            />
           </View>
-          <InsightsButton onPress={openPremium} />
-        </View>
-      ) : (
-        <View className="mb-6 px-1">
-          <Text className="text-sm leading-5" style={{ color: APP_INK_MUTED }}>
-            {t("politicianDashboard.noPublicFigure")}
-          </Text>
-        </View>
-      )}
+          ) : null
+        }
+        chart={
+          topConsultation && consultationVotes > 0 ? (
+            <ConsultationPreview item={topConsultation} />
+          ) : consultations.length > 0 ? (
+            <EmptyStateCard
+              icon="how-to-vote"
+              title={t("politicianDashboard.noVotesYetTitle")}
+              message={t("politicianDashboard.noVotesYetBody")}
+            />
+          ) : null
+        }
+      />
 
-      <CardSectionHeader title={t("politicianDashboard.consultationsSection")} />
-      {consultations.length === 0 ? (
-        <View className="mb-6 px-1">
-          <Text className="text-sm leading-5" style={{ color: APP_INK_MUTED }}>
-            {t("politicianDashboard.noPublishedConsultations")}
-          </Text>
-        </View>
-      ) : (
-        consultations.map((item) => (
-          <View key={item.id}>
-            <ConsultationChart item={item} />
-            <InsightsButton onPress={openPremium} />
+      <DashboardSection
+        title={t("politicianDashboard.pollsSection")}
+        summary={t("politicianDashboard.pollsSectionSummary")}
+        emptyTitle={t("politicianDashboard.emptyPollsTitle")}
+        emptyMessage={t("politicianDashboard.emptyPollsBody")}
+        hasData={polls.length > 0}
+        analyticsSection="polls"
+        stats={
+          polls.length > 0 ? (
+          <View className="mb-3 flex-row flex-wrap gap-2">
+            <StatCard
+              label={t("politicianDashboard.publishedCountLabel")}
+              value={String(polls.length)}
+            />
+            <StatCard
+              label={t("politicianDashboard.totalResponsesLabel")}
+              value={String(pollVotes)}
+            />
           </View>
-        ))
-      )}
-
-      <CardSectionHeader title={t("politicianDashboard.pollsSection")} />
-      {polls.length === 0 ? (
-        <View className="mb-6 px-1">
-          <Text className="text-sm leading-5" style={{ color: APP_INK_MUTED }}>
-            {t("politicianDashboard.noPublishedPolls")}
-          </Text>
-        </View>
-      ) : (
-        polls.map((item) => (
-          <View key={item.id}>
-            <PollChart item={item} />
-            <InsightsButton onPress={openPremium} />
-          </View>
-        ))
-      )}
-
-      <View className="mt-2 flex-row items-center justify-center gap-2 px-2">
-        <MaterialIcons name="info-outline" size={18} color={APP_PRIMARY} />
-        <Text className="flex-1 text-xs leading-5" style={{ color: APP_INK_MUTED }}>
-          {t("politicianDashboard.premiumHint")}
-        </Text>
-      </View>
+          ) : null
+        }
+        chart={
+          topPoll && pollVotes > 0 ? (
+            <PollPreview item={topPoll} />
+          ) : polls.length > 0 ? (
+            <EmptyStateCard
+              icon="poll"
+              title={t("politicianDashboard.noVotesYetTitle")}
+              message={t("politicianDashboard.noVotesYetBody")}
+            />
+          ) : null
+        }
+      />
     </DetailScreenLayout>
   );
 }

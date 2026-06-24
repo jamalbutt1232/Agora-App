@@ -51,16 +51,46 @@ def setup_swagger(app):
                 "post": {
                     "tags": ["Auth"],
                     "summary": "Register new citizen user",
-                    "description": "Registers a new user, hashes the password, stores a verification code, and sends an email containing vCode.",
+                    "description": (
+                        "Registers a new user, hashes the password, stores a verification code, "
+                        "and sends an email containing vCode. Requires GDPR consent fields. "
+                        "In development, set EMAIL_DEV_FALLBACK=true or leave SMTP unset to "
+                        "print the verification code in the server console instead of sending mail."
+                    ),
                     "consumes": ["application/x-www-form-urlencoded"],
                     "parameters": [
                         form_param("email", "string", True, "User email"),
                         form_param("pass", "string", True, "User password"),
                         form_param("uName", "string", False, "User full name"),
                         form_param("provinceID", "integer", False, "Province ID"),
-                        form_param("cID", "integer", False, "City ID"),
-                        form_param("age", "integer", True, "User age"),
-                        form_param("gender", "string", True, "User gender"),
+                        form_param("cID", "integer", True, "City ID"),
+                        form_param("age", "integer", False, "User age (legacy; use dob when possible)"),
+                        form_param("dob", "string", False, "Date of birth YYYY-MM-DD (18+ required)"),
+                        form_param("gender", "string", False, "User gender (m/f/U)"),
+                        form_param(
+                            "privacyAccepted",
+                            "integer",
+                            True,
+                            "GDPR privacy policy accepted (1)",
+                        ),
+                        form_param(
+                            "dataProcessingConsent",
+                            "integer",
+                            True,
+                            "GDPR data processing consent (1)",
+                        ),
+                        form_param(
+                            "termsAccepted",
+                            "integer",
+                            True,
+                            "Terms of service accepted (1)",
+                        ),
+                        form_param(
+                            "notificationsConsent",
+                            "integer",
+                            False,
+                            "Optional marketing/push notifications consent (0 or 1)",
+                        ),
                     ],
                     "responses": {
                         "200": {"description": "Signup success; verification code generated and email sent"},

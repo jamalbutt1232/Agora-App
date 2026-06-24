@@ -77,7 +77,17 @@ export type HomeStackParamList = {
   PoliticianDashboard: undefined;
   Favourites: undefined;
   Rankings: undefined;
-  Premium: undefined;
+  Premium:
+    | {
+        section?: "votes" | "consultations" | "polls" | "map" | "exports";
+        origin?: "dashboard";
+        premiumSuccess?: boolean;
+        premiumCancelled?: boolean;
+        session_id?: string;
+        outcome?: string;
+      }
+    | undefined;
+  PremiumMap: undefined;
   /** Drawer / menu entries not yet migrated. */
   Stub: { title: string; stubKey?: string };
 };

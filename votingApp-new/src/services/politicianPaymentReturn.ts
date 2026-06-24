@@ -2,7 +2,6 @@ import * as Linking from "expo-linking";
 import { CommonActions } from "@react-navigation/native";
 
 import { navigationRef } from "../navigation/navigationRef";
-import { mainRoutes } from "../constants/routes";
 
 /** Must match backend MOBILE_PAYMENT_* URLs and app.json scheme. */
 export const POLITICIAN_PAYMENT_RETURN_PREFIX = "votingapprn://";
@@ -148,11 +147,8 @@ export function navigateToPoliticianRequestWithPaymentReturn(
     CommonActions.navigate({
       name: "Main",
       params: {
-        screen: mainRoutes.homeTab,
-        params: {
-          screen: "PoliticianRequest",
-          params: withAppId,
-        },
+        screen: "PoliticianRequest",
+        params: withAppId,
       },
     }),
   );

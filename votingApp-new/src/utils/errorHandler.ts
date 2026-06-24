@@ -73,7 +73,7 @@ export function mapCitizenSignupError(raw: string): string {
   if (s.includes("invalid_password")) {
     return i18n.t("errors.signup.invalidPassword");
   }
-  if (s.includes("email send failed")) {
+  if (s.includes("email send failed") || s.includes("could not send verification email")) {
     return i18n.t("errors.signup.emailSendFailed");
   }
   if (s.includes("sql query fail")) {

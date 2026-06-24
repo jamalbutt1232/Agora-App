@@ -8,6 +8,7 @@ from logic.politician_submissions import register_politician_submission_routes
 from logic.politician_my_submissions import register_politician_my_submissions_routes
 from logic.politician_dashboard import register_politician_dashboard_routes
 from logic.politician_payment_mobile import register_politician_payment_mobile_routes
+from logic.politician_analytics_routes import register_politician_analytics_routes
 
 politicianCoreBp = Blueprint("politician_core", __name__)
 api = Api(politicianCoreBp)
@@ -17,4 +18,5 @@ register_politician_submission_routes(api)
 register_politician_my_submissions_routes(api)
 register_politician_dashboard_routes(api)
 register_politician_payment_mobile_routes(api)
+register_politician_analytics_routes(api)
 register_politician_admin_routes(api)

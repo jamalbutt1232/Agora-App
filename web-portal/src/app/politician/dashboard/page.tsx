@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -8,20 +9,60 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ApprovalIndexChart } from "@/components/politician/approval-index-chart";
+import { Button } from "@/components/ui/button";
 import { VerifiedBadge } from "@/components/common/verified-badge";
-import { getPoliticianSessionJson } from "@/lib/auth/session";
+import { LoadingBlock } from "@/components/common/state-messages";
+import { fetchPremiumSummary, fetchTrendsAnalytics } from "@/lib/api/premium";
+import { ApprovalIndexChart, type TrendPoint } from "@/components/politician/approval-index-chart";
+import { getPoliticianSessionJson, getPoliticianToken } from "@/lib/auth/session";
+import { routes } from "@/config/routes";
 import type { PoliticianSession } from "@/types/politician";
 
 export default function PoliticianDashboardPage() {
   const [session, setSession] = useState<PoliticianSession | null>(null);
+  const [premiumLocked, setPremiumLocked] = useState(true);
+  const [trendPoints, setTrendPoints] = useState<TrendPoint[]>([]);
+  const [trendsLoading, setTrendsLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const raw = getPoliticianSessionJson();
     if (raw) setSession(JSON.parse(raw) as PoliticianSession);
+
+    const token = getPoliticianToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    fetchPremiumSummary(token)
+      .then(async (s) => {
+        setPremiumLocked(s.locked);
+        if (!s.locked) {
+          setTrendsLoading(true);
+          try {
+            const trends = await fetchTrendsAnalytics(token, "weekly");
+            setTrendPoints(
+              (trends.points ?? [])
+                .filter((p) => !p.hidden)
+                .map((p) => ({
+                  label: String(p.period ?? p.periodStart ?? "—"),
+                  votes: p.voteCount ?? 0,
+                })),
+            );
+          } catch {
+            setTrendPoints([]);
+          } finally {
+            setTrendsLoading(false);
+          }
+        }
+      })
+      .catch(() => setPremiumLocked(true))
+      .finally(() => setLoading(false));
   }, []);
 
   const verified = session?.status === "verified";
+
+  if (loading) return <LoadingBlock label="Loading dashboard…" />;
 
   return (
     <div className="space-y-6">
@@ -52,26 +93,36 @@ export default function PoliticianDashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ApprovalIndexChart />
+          <ApprovalIndexChart points={trendPoints} loading={trendsLoading} />
         </CardContent>
       </Card>
 
-      {/* TODO: GET /politician/analytics/demographics when Premium politician plan ships */}
       <Card>
         <CardHeader>
           <CardTitle>Demographics (Premium)</CardTitle>
           <CardDescription>
-            Age, gender, and territory breakdowns — backend endpoints pending.
+            Age, gender, territory breakdowns, trends, and map drill-down.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Reuse admin filter logic from{" "}
-            <code className="rounded bg-muted px-1">
-              /admin/getPublicFigureDetailFiltered
-            </code>{" "}
-            with politician-scoped auth.
-          </p>
+        <CardContent className="space-y-3">
+          {premiumLocked ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                Premium subscription required. Data is aggregated and protected
+                with k-anonymity — individual voters are never exposed.
+              </p>
+              <Button asChild>
+                <Link href={routes.politician.premium}>Upgrade to Premium</Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-green-700">Premium active.</p>
+              <Button variant="outline" asChild>
+                <Link href={routes.politician.premium}>Open Premium analytics</Link>
+              </Button>
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

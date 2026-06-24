@@ -1,8 +1,10 @@
 import { MaterialIcons } from "@expo/vector-icons";
+import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 
 import { APP_PRIMARY } from "../../constants/appTheme";
 import type { PoliticianVerificationStatus } from "../../types/politician";
+import { translateVerifiedBadge } from "../../utils/i18nLabels";
 
 type Props = {
   status: PoliticianVerificationStatus;
@@ -49,6 +51,7 @@ export function PoliticianStatusBadge({ status, label, compact }: Props) {
 }
 
 export function VerifiedCheckBadge({ size = "md" }: { size?: "sm" | "md" }) {
+  const { t } = useTranslation();
   const iconSize = size === "sm" ? 14 : 16;
   const fontSize = size === "sm" ? 10 : 11;
   return (
@@ -65,7 +68,7 @@ export function VerifiedCheckBadge({ size = "md" }: { size?: "sm" | "md" }) {
         className="ml-0.5 font-button"
         style={{ color: "#166534", fontSize }}
       >
-        Verified
+        {translateVerifiedBadge(t)}
       </Text>
     </View>
   );

@@ -72,6 +72,29 @@ def mobile_payment_cancel_url() -> str:
     )
 
 
+def mobile_premium_success_url() -> str:
+    return _env(
+        "MOBILE_PREMIUM_SUCCESS_URL",
+        "votingapprn://politician/premium/success?session_id={CHECKOUT_SESSION_ID}",
+    )
+
+
+def mobile_premium_cancel_url() -> str:
+    return _env(
+        "MOBILE_PREMIUM_CANCEL_URL",
+        "votingapprn://politician/premium/cancel",
+    )
+
+
+def stripe_politician_premium_price_id() -> str:
+    """Stripe Price ID for politician Premium subscription (recurring)."""
+    return _env("STRIPE_POLITICIAN_PREMIUM_PRICE_ID", "")
+
+
+def premium_min_bucket_size() -> int:
+    return max(1, int(_env("PREMIUM_MIN_BUCKET_SIZE", "5")))
+
+
 def mobile_app_scheme() -> str:
     return _env("MOBILE_APP_SCHEME", "votingapprn")
 

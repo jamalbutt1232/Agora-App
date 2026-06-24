@@ -12,13 +12,18 @@ import {
   getPoliticianToken,
 } from "@/lib/auth/session";
 import type { PoliticianSession } from "@/types/politician";
-import { LayoutDashboard, CreditCard, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, CreditCard, ShieldCheck, BarChart3 } from "lucide-react";
 
 const navItems = [
   {
     href: routes.politician.dashboard,
     label: "Dashboard",
     icon: <LayoutDashboard className="h-4 w-4" />,
+  },
+  {
+    href: routes.politician.premium,
+    label: "Premium analytics",
+    icon: <BarChart3 className="h-4 w-4" />,
   },
   {
     href: routes.politician.payment,

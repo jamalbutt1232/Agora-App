@@ -10,39 +10,51 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-const placeholderData = [
-  { date: "Mon", approval: 62 },
-  { date: "Tue", approval: 64 },
-  { date: "Wed", approval: 61 },
-  { date: "Thu", approval: 68 },
-  { date: "Fri", approval: 71 },
-  { date: "Sat", approval: 69 },
-  { date: "Sun", approval: 72 },
-];
+export type TrendPoint = {
+  label: string;
+  votes: number;
+};
 
-/** Placeholder until GET /politician/approval-trend is available. */
-export function ApprovalIndexChart() {
+type Props = {
+  points?: TrendPoint[];
+  loading?: boolean;
+};
+
+/** Live Premium trends — empty state when no data or locked. */
+export function ApprovalIndexChart({ points, loading }: Props) {
+  if (loading) {
+    return (
+      <p className="py-12 text-center text-sm text-muted-foreground">Loading trends…</p>
+    );
+  }
+
+  if (!points || points.length === 0) {
+    return (
+      <p className="py-12 text-center text-sm text-muted-foreground">
+        No trend data yet, or buckets are suppressed for privacy. Unlock Premium analytics for
+        weekly and monthly vote trends.
+      </p>
+    );
+  }
+
   return (
     <div className="h-[280px] w-full">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={placeholderData}>
+        <LineChart data={points}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-          <XAxis dataKey="date" tick={{ fontSize: 12 }} />
-          <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
+          <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+          <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
           <Tooltip />
           <Line
             type="monotone"
-            dataKey="approval"
+            dataKey="votes"
             stroke="hsl(var(--primary))"
             strokeWidth={2}
             dot={{ r: 3 }}
-            name="Approval %"
+            name="Votes"
           />
         </LineChart>
       </ResponsiveContainer>
-      <p className="mt-2 text-center text-xs text-muted-foreground">
-        Sample data — connect politician analytics API for live figures.
-      </p>
     </div>
   );
 }

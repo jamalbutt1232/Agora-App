@@ -16,6 +16,8 @@ export type PoliticianPaymentStatus = {
   message?: string | null;
 };
 
+import { buildPoliticianPaymentRedirectUrls } from "../utils/politicianPaymentCheckout";
+
 export type PoliticianCheckoutSession = {
   checkoutUrl: string;
   sessionId: string;
@@ -47,9 +49,14 @@ export async function fetchPoliticianPaymentStatus(
 export async function createPoliticianCheckoutSession(
   applicationId?: number,
 ): Promise<PoliticianCheckoutSession> {
+  const redirects = buildPoliticianPaymentRedirectUrls();
   const { data, status } = await apiClient.post<unknown>(
     apiRoutes.politician.createCheckoutSession,
-    applicationId != null ? { applicationId } : {},
+    {
+      ...(applicationId != null ? { applicationId } : {}),
+      successUrl: redirects.successUrl,
+      cancelUrl: redirects.cancelUrl,
+    },
     { validateStatus: () => true },
   );
   if (status === 409) {

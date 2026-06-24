@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  canSubmitPoliticianApplication,
+  hasBlockingPoliticianApplication,
+} from "../hooks/usePoliticianApplicant";
+import {
   filterOwnPoliticianRequests,
   isOwnPoliticianRequest,
 } from "../services/politicianRequestStorage";
@@ -113,6 +117,41 @@ describe("filterOwnPoliticianRequests", () => {
         citizenUserId: "42",
         politicianEmail: "jane@example.com",
       }),
+    ).toBe(true);
+  });
+});
+
+describe("canSubmitPoliticianApplication", () => {
+  it("allows submission when no applications exist", () => {
+    expect(canSubmitPoliticianApplication([])).toBe(true);
+  });
+
+  it("blocks submission for payment_pending application", () => {
+    expect(
+      hasBlockingPoliticianApplication([
+        { id: 1, status: "payment_pending", email: "a@b.com" } as never,
+      ]),
+    ).toBe(true);
+    expect(
+      canSubmitPoliticianApplication([
+        { id: 1, status: "payment_pending", email: "a@b.com" } as never,
+      ]),
+    ).toBe(false);
+  });
+
+  it("blocks submission for verified application", () => {
+    expect(
+      canSubmitPoliticianApplication([
+        { id: 1, status: "verified", email: "a@b.com" } as never,
+      ]),
+    ).toBe(false);
+  });
+
+  it("allows submission after rejection", () => {
+    expect(
+      canSubmitPoliticianApplication([
+        { id: 1, status: "rejected", email: "a@b.com" } as never,
+      ]),
     ).toBe(true);
   });
 });

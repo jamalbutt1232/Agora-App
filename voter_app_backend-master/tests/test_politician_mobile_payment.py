@@ -176,6 +176,85 @@ def test_payment_status_returns_correct_states(
     assert body["currency"] == "eur"
 
 
+def test_mobile_checkout_accepts_client_redirect_urls(
+    client, politician_tables, verified_test_user, monkeypatch
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_fake")
+    _payload, app_id = _signup_linked(client, verified_test_user["token"])
+
+    expo_success = (
+        "exp://127.0.0.1:8081/--/politician/payment/success"
+        "?session_id={CHECKOUT_SESSION_ID}"
+    )
+    expo_cancel = "exp://127.0.0.1:8081/--/politician/payment/cancel"
+    captured: dict = {}
+
+    def _fake_create(**kwargs):
+        captured.update(kwargs)
+        return type(
+            "S",
+            (),
+            {
+                "id": "cs_expo_redirect",
+                "url": "https://checkout.stripe.com/test",
+                "payment_intent": None,
+                "customer": None,
+            },
+        )()
+
+    with patch("logic.politician_stripe.stripe_configured", return_value=True):
+        with patch(
+            "logic.politician_stripe.stripe.checkout.Session.create",
+            side_effect=_fake_create,
+        ):
+            r = client.post(
+                "/politician/payment/create-checkout-session",
+                headers={"Authorization": f"Bearer {verified_test_user['token']}"},
+                json={
+                    "applicationId": app_id,
+                    "successUrl": expo_success,
+                    "cancelUrl": expo_cancel,
+                },
+            )
+    assert r.status_code == 200, r.get_json()
+    assert captured.get("success_url") == expo_success
+    assert captured.get("cancel_url") == expo_cancel
+
+
+def test_mobile_checkout_rejects_partial_redirect_urls(
+    client, politician_tables, verified_test_user, monkeypatch
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_fake")
+    _payload, app_id = _signup_linked(client, verified_test_user["token"])
+
+    r = client.post(
+        "/politician/payment/create-checkout-session",
+        headers={"Authorization": f"Bearer {verified_test_user['token']}"},
+        json={
+            "applicationId": app_id,
+            "successUrl": "exp://127.0.0.1:8081/--/politician/payment/success?session_id={CHECKOUT_SESSION_ID}",
+        },
+    )
+    assert r.status_code == 400
+
+
+def test_signup_creates_payment_pending_before_checkout(
+    client, politician_tables, verified_test_user, monkeypatch, app
+):
+    monkeypatch.setenv("POLITICIAN_BLOCKED_EMAIL_DOMAINS", "")
+    _payload, app_id = _signup_linked(client, verified_test_user["token"])
+    row = db_fetch_one(
+        app,
+        "SELECT accountStatus, paymentStatus FROM politicianAccount WHERE politicianID = %(id)s",
+        {"id": app_id},
+    )
+    assert row is not None
+    assert row["accountStatus"] == "payment_pending"
+    assert row["paymentStatus"] == "unpaid"
+
+
 def test_mobile_checkout_uses_mobile_redirect_urls(
     client, politician_tables, verified_test_user, monkeypatch
 ):

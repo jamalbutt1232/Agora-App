@@ -288,12 +288,17 @@ def _session_metadata_matches(session: dict[str, Any], politician_id: int) -> bo
         return False
 
 
-def _extract_stripe_ids(session: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
-    session_id = session.get("id")
-    payment_intent = session.get("payment_intent")
+def _extract_stripe_ids(session: Any) -> tuple[str | None, str | None, str | None]:
+    def _get(key: str) -> Any:
+        if isinstance(session, dict):
+            return session.get(key)
+        return getattr(session, key, None)
+
+    session_id = _get("id")
+    payment_intent = _get("payment_intent")
     if isinstance(payment_intent, dict):
         payment_intent = payment_intent.get("id")
-    customer = session.get("customer")
+    customer = _get("customer")
     if isinstance(customer, dict):
         customer = customer.get("id")
     return session_id, payment_intent, customer
@@ -412,8 +417,21 @@ def complete_politician_checkout_session(
     return {"ok": True, "status": result.get("status", "pending_verification")}
 
 
-def _checkout_redirect_urls(client: str = "web") -> tuple[str, str]:
+def _checkout_redirect_urls(
+    client: str = "web",
+    *,
+    success_url: str | None = None,
+    cancel_url: str | None = None,
+) -> tuple[str, str]:
     if client == "mobile":
+        if success_url and cancel_url:
+            ok_s, err_s = validate_mobile_checkout_redirect_url(success_url, kind="success")
+            ok_c, err_c = validate_mobile_checkout_redirect_url(cancel_url, kind="cancel")
+            if not ok_s:
+                raise ValueError(err_s or "invalid success redirect url")
+            if not ok_c:
+                raise ValueError(err_c or "invalid cancel redirect url")
+            return success_url.strip(), cancel_url.strip()
         return mobile_payment_success_url(), mobile_payment_cancel_url()
     portal = web_portal_base_url()
     return (
@@ -422,10 +440,42 @@ def _checkout_redirect_urls(client: str = "web") -> tuple[str, str]:
     )
 
 
+def validate_mobile_checkout_redirect_url(url: str, *, kind: str) -> tuple[bool, str | None]:
+    """Allow mobile clients to supply Expo Go or custom-scheme Stripe return URLs."""
+    from urllib.parse import urlparse
+
+    if not url or not isinstance(url, str):
+        return False, "invalid url"
+    trimmed = url.strip()
+    if len(trimmed) > 2048:
+        return False, "url too long"
+    try:
+        parsed = urlparse(trimmed)
+    except Exception:
+        return False, "invalid url"
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ("votingapprn", "exp", "http", "https"):
+        return False, "invalid redirect scheme"
+    if kind == "success":
+        if "politician/payment/success" not in trimmed:
+            return False, "success url must target politician payment success path"
+        upper = trimmed.upper()
+        if "{CHECKOUT_SESSION_ID}" not in trimmed and "%7BCHECKOUT_SESSION_ID%7D" not in upper:
+            return False, "success url must include CHECKOUT_SESSION_ID placeholder"
+    elif kind == "cancel":
+        if "politician/payment/cancel" not in trimmed:
+            return False, "cancel url must target politician payment cancel path"
+    else:
+        return False, "unknown redirect kind"
+    return True, None
+
+
 def create_politician_checkout_session(
     politician_id: int,
     *,
     client: str = "web",
+    success_url: str | None = None,
+    cancel_url: str | None = None,
 ) -> dict[str, Any]:
     """Create Stripe Checkout Session; fee amount from server env only."""
     if not stripe_configured():
@@ -463,7 +513,14 @@ def create_politician_checkout_session(
         return {"ok": False, "error": "account email missing", "checkoutUrl": None}
 
     _refresh_stripe_key()
-    success_url, cancel_url = _checkout_redirect_urls(client)
+    try:
+        success_url_final, cancel_url_final = _checkout_redirect_urls(
+            client,
+            success_url=success_url,
+            cancel_url=cancel_url,
+        )
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc), "checkoutUrl": None}
     amount = stripe_politician_fee_amount()
     currency = stripe_politician_fee_currency()
     meta = {
@@ -490,8 +547,8 @@ def create_politician_checkout_session(
                     "quantity": 1,
                 }
             ],
-            success_url=success_url,
-            cancel_url=cancel_url,
+            success_url=success_url_final,
+            cancel_url=cancel_url_final,
             metadata=meta,
             payment_intent_data={"metadata": meta},
         )

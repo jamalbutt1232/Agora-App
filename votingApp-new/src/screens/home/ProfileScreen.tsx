@@ -17,13 +17,14 @@ import {
 import { SkeletonLine } from "../../components/skeleton";
 import { citizenProfilePictureUri } from "../../utils/imageUri";
 import { useCityDetailQuery } from "../../hooks/useGeoFromApi";
-import { useVerifiedPolitician } from "../../hooks/useVerifiedPolitician";
+import { usePoliticianApplicant } from "../../hooks/usePoliticianApplicant";
 import type { HomeStackParamList } from "../../navigation/types";
 import { useAuthStore } from "../../store/authStore";
 import { deleteAccount, exportAndSharePoliticianPdf, PoliticianExportError } from "../../services/privacyService";
 import { clearPoliticianRequestCache } from "../../services/politicianRequestStorage";
 import { clearAllCitizenSessions } from "../../services/storageService";
 import { resolveNetworkAlertMessage } from "../../utils/errorHandler";
+import { translatePremiumStatus } from "../../utils/i18nLabels";
 import { appAlert } from "../../utils/appAlert";
 
 const HEADER_BTN: ViewStyle = {
@@ -81,7 +82,7 @@ export function ProfileScreen() {
   const { width: screenWidth } = useWindowDimensions();
   const session = useAuthStore((s) => s.session);
   const setSession = useAuthStore((s) => s.setSession);
-  const { isVerifiedPolitician } = useVerifiedPolitician();
+  const { isVerifiedPolitician } = usePoliticianApplicant();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -257,6 +258,7 @@ export function ProfileScreen() {
         </View>
       </View>
 
+      {isVerifiedPolitician ? (
       <View className="mx-5 mt-4 overflow-hidden" style={APP_CARD_SHELL}>
         <View
           className="flex-row items-center gap-2 px-4 py-3"
@@ -279,11 +281,14 @@ export function ProfileScreen() {
             style={{ backgroundColor: APP_SURFACE_LAVENDER }}
           >
             <Text className="font-heading text-base" style={{ color: APP_PRIMARY }}>
-              {t("profile.premiumStatus", { value: session.prem })}
+              {t("profile.premiumStatus", {
+                value: translatePremiumStatus(String(session.prem ?? "none"), t),
+              })}
             </Text>
           </View>
         </View>
       </View>
+      ) : null}
 
       <View className="mx-5 mt-4 overflow-hidden" style={APP_CARD_SHELL}>
         <View

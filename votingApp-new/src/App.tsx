@@ -13,7 +13,9 @@ import { AppNavigator } from "./navigation/AppNavigator";
 import { appLinking } from "./navigation/linking";
 import { navigationRef } from "./navigation/navigationRef";
 import { flushPendingPoliticianPaymentReturn } from "./services/politicianPaymentReturn";
+import { flushPendingPoliticianPremiumReturn } from "./services/politicianPremiumReturn";
 import { PoliticianPaymentReturnHandler } from "./components/politician/PoliticianPaymentReturnHandler";
+import { PoliticianPremiumReturnHandler } from "./components/politician/PoliticianPremiumReturnHandler";
 import { SplashScreen } from "./screens/splash/SplashScreen";
 import {
   loadCitizenSessionJson,
@@ -93,9 +95,13 @@ export default function App() {
             <NavigationContainer
               ref={navigationRef}
               linking={appLinking}
-              onReady={flushPendingPoliticianPaymentReturn}
+              onReady={() => {
+                flushPendingPoliticianPaymentReturn();
+                flushPendingPoliticianPremiumReturn();
+              }}
             >
               <PoliticianPaymentReturnHandler />
+              <PoliticianPremiumReturnHandler />
               <AppNavigator />
             </NavigationContainer>
           </AuthBootstrap>

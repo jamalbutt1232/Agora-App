@@ -52,4 +52,6 @@ export type PoliticianSession = {
   fullName: string;
   status: PoliticianVerificationStatus;
   figureId?: number | null;
+  premiumActive?: boolean;
+  premiumStatus?: string;
 };

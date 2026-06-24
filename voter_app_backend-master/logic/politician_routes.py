@@ -14,6 +14,10 @@ from logic.jwt_auth import (
     citizen_token_required,
     politician_token_required,
 )
+from logic.politician_application_guard import (
+    clear_rejected_politician_email,
+    validate_politician_application_submission,
+)
 from logic.politician_email import validate_politician_email
 from logic.politician_service import (
     VALID_TERRITORY_TYPES,
@@ -127,11 +131,17 @@ class PoliticianSignup(Resource):
         conn = DB.connection.get_connection()
         cursor = conn.cursor(dictionary=True)
         try:
+            ok, app_err = validate_politician_application_submission(cursor, linked_user_id)
+            if not ok:
+                return {"error": app_err or "application already submitted"}, 409
+
             ok, email_err = validate_politician_signup_email(
                 cursor, email, linked_user_id
             )
             if not ok:
                 return {"error": email_err or "email already registered"}, 409
+
+            clear_rejected_politician_email(cursor, email)
 
             city_id = resolve_territory_city_id(cursor, territory_type, territory_label)
             password_hash = _hash_password(password)

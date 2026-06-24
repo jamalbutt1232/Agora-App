@@ -11,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
   AppState,
-  Linking,
   Pressable,
   ScrollView,
   Text,
@@ -19,6 +18,7 @@ import {
   View,
 } from "react-native";
 
+import { PoliticianApplicationStatusView } from "../../components/politician/PoliticianApplicationStatusView";
 import { PoliticianRequestCard } from "../../components/politician/PoliticianRequestCard";
 import { PoliticianPaymentPanel } from "../../components/politician/PoliticianPaymentPanel";
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
@@ -43,15 +43,25 @@ import {
   devLogPoliticianPaymentReturn,
   normalizePoliticianPaymentRouteParams,
   paymentReturnKey,
-  setPendingPaymentApplicationId,
   type PoliticianPaymentReturnParams,
 } from "../../services/politicianPaymentReturn";
+import {
+  clearCheckoutInProgressApplicationId,
+  getCheckoutInProgressApplicationId,
+  openPoliticianStripeCheckout,
+} from "../../utils/politicianPaymentCheckout";
+import type {
+  PoliticianTerritoryType,
+  PoliticianVerificationStatus,
+  StoredPoliticianRequest,
+} from "../../types/politician";
 import {
   fetchMyPoliticianApplications,
   isPoliticianAuthError,
   fetchPoliticianStatus,
   politicianLogin,
   politicianSignup,
+  PoliticianApiError,
 } from "../../services/politicianService";
 import {
   applicationToStored,
@@ -65,11 +75,9 @@ import {
 } from "../../services/politicianRequestStorage";
 import { uploadImageViaPresignedUrl } from "../../services/mediaUploadService";
 import { useAuthStore } from "../../store/authStore";
-import type {
-  PoliticianTerritoryType,
-  PoliticianVerificationStatus,
-  StoredPoliticianRequest,
-} from "../../types/politician";
+import {
+  canSubmitPoliticianApplication,
+} from "../../hooks/usePoliticianApplicant";
 import {
   politicianFormHasErrors,
   validatePoliticianSignup,
@@ -129,6 +137,7 @@ export function PoliticianRequestScreen() {
   const [paymentLoadingId, setPaymentLoadingId] = useState<number | null>(null);
   const handledPaymentReturnRef = useRef<string | null>(null);
   const processingPaymentReturnRef = useRef(false);
+  const paidSuccessAlertShownRef = useRef(false);
 
   const paymentLabels = useMemo(
     () => ({
@@ -169,6 +178,53 @@ export function PoliticianRequestScreen() {
       })),
     [t],
   );
+
+  const canSubmitNewApplication = useMemo(
+    () =>
+      canSubmitPoliticianApplication(
+        requests.map((r) => ({
+          ...r,
+          id: r.id,
+          fullName: r.fullName,
+          email: r.email,
+          role: r.role,
+          organization: r.organization,
+          territoryType: r.territoryType,
+          territoryLabel: r.territoryLabel,
+          status: r.status,
+        })),
+      ),
+    [requests],
+  );
+
+  const showPaidSuccessAlert = useCallback(() => {
+    if (paidSuccessAlertShownRef.current) {
+      return;
+    }
+    paidSuccessAlertShownRef.current = true;
+    appAlert(
+      t("politicianRequest.successTitle"),
+      t("politicianRequest.submittedSuccessLine"),
+    );
+  }, [t]);
+
+  useEffect(() => {
+    if (!canSubmitNewApplication) {
+      setShowForm(false);
+    }
+  }, [canSubmitNewApplication]);
+
+  async function refreshPaymentAndMaybeConfirmSuccess(applicationId: number) {
+    const status = await fetchPoliticianPaymentStatus(applicationId);
+    setPaymentByAppId((prev) => ({ ...prev, [applicationId]: status }));
+    if (status.paymentStatus === "paid") {
+      clearCheckoutInProgressApplicationId();
+      await loadList();
+      showPaidSuccessAlert();
+      return true;
+    }
+    return false;
+  }
 
   const requestOwner = useCallback(
     async (): Promise<PoliticianRequestOwner> => {
@@ -297,6 +353,7 @@ export function PoliticianRequestScreen() {
 
       try {
         if (params.paymentCancelled) {
+          clearCheckoutInProgressApplicationId();
           appAlert(
             paymentLabels.cancelledTitle,
             paymentLabels.cancelled,
@@ -325,30 +382,30 @@ export function PoliticianRequestScreen() {
 
           await loadList();
 
-          let anyPaid = false;
-          try {
-            const status = await fetchPoliticianPaymentStatus();
-            if (status.applicationId != null) {
-              setPaymentByAppId((prev) => ({
-                ...prev,
-                [status.applicationId as number]: status,
-              }));
+          const appId =
+            params.applicationId ?? getCheckoutInProgressApplicationId();
+          let paid = false;
+          if (appId != null) {
+            try {
+              const status = await fetchPoliticianPaymentStatus(appId);
+              setPaymentByAppId((prev) => ({ ...prev, [appId]: status }));
+              paid = status.paymentStatus === "paid";
+            } catch {
+              /* refresh on next focus */
             }
-            anyPaid = status.paymentStatus === "paid";
-          } catch {
-            /* refresh on next focus */
+          } else {
+            try {
+              const status = await fetchPoliticianPaymentStatus();
+              paid = status.paymentStatus === "paid";
+            } catch {
+              /* refresh on next focus */
+            }
           }
 
-          if (backendConfirmed || anyPaid) {
-            appAlert(
-              paymentLabels.successTitle,
-              paymentLabels.successBody,
-            );
-          } else {
-            appAlert(
-              paymentLabels.successTitle,
-              paymentLabels.awaitingAdmin,
-            );
+          clearCheckoutInProgressApplicationId();
+
+          if (backendConfirmed || paid) {
+            showPaidSuccessAlert();
           }
         }
       } finally {
@@ -361,11 +418,9 @@ export function PoliticianRequestScreen() {
       citizenUserId,
       clearPaymentReturnParams,
       loadList,
-      paymentLabels.awaitingAdmin,
       paymentLabels.cancelled,
       paymentLabels.cancelledTitle,
-      paymentLabels.successBody,
-      paymentLabels.successTitle,
+      showPaidSuccessAlert,
     ],
   );
 
@@ -384,28 +439,29 @@ export function PoliticianRequestScreen() {
     const appStateSub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         void loadList();
+        const appId = getCheckoutInProgressApplicationId();
+        if (appId != null && citizenToken) {
+          void refreshPaymentAndMaybeConfirmSuccess(appId).catch(() => {
+            /* ignore */
+          });
+        }
       }
     });
     return () => appStateSub.remove();
-  }, [loadList]);
+  }, [citizenToken, loadList]);
 
   async function onPay(applicationId: number) {
     if (!citizenToken) return;
     setPayingId(applicationId);
-    setPendingPaymentApplicationId(applicationId);
     try {
       const session = await createPoliticianCheckoutSession(applicationId);
-      devLogPoliticianPaymentReturn("opening Stripe checkout in browser", {
+      devLogPoliticianPaymentReturn("opening Stripe checkout", {
         hasCheckoutUrl: Boolean(session.checkoutUrl),
         applicationId,
       });
-      const canOpen = await Linking.canOpenURL(session.checkoutUrl);
-      if (!canOpen) {
-        throw new Error(t("politicianRequest.payment.unavailable"));
-      }
-      await Linking.openURL(session.checkoutUrl);
-      /* Return is handled by global deep-link listener (votingapprn://). */
+      await openPoliticianStripeCheckout(session.checkoutUrl, applicationId);
     } catch (e) {
+      clearCheckoutInProgressApplicationId();
       const msg = e instanceof Error ? e.message : t("common.tryLater");
       if (msg.toLowerCase().includes("already paid")) {
         appAlert(t("politicianRequest.payment.paidTitle"), t("politicianRequest.payment.paid"));
@@ -456,6 +512,10 @@ export function PoliticianRequestScreen() {
   async function onSubmit() {
     if (!citizenToken || !citizenUserId) {
       appAlert(t("common.errorTitle"), t("politicianRequest.loginRequired"));
+      return;
+    }
+    if (!canSubmitNewApplication) {
+      appAlert(t("politicianRequest.successTitle"), t("politicianRequest.duplicateBlocked"));
       return;
     }
 
@@ -529,17 +589,34 @@ export function PoliticianRequestScreen() {
       setShowForm(false);
       resetForm();
       await loadPaymentStatus(result.applicationId);
-      appAlert(
-        t("politicianRequest.successTitle"),
-        t("politicianRequest.successBodyWithPayment"),
-      );
+
+      const session = await createPoliticianCheckoutSession(result.applicationId);
+      await openPoliticianStripeCheckout(session.checkoutUrl, result.applicationId);
     } catch (e) {
+      if (
+        e instanceof PoliticianApiError &&
+        e.status === 409 &&
+        (e.message.includes("already been submitted") ||
+          e.message.includes("already registered"))
+      ) {
+        appAlert(t("politicianRequest.successTitle"), t("politicianRequest.duplicateBlocked"));
+        setShowForm(false);
+        await loadList();
+        return;
+      }
       const msg = e instanceof Error ? e.message : t("common.tryLater");
       appAlert(t("common.errorTitle"), msg);
     } finally {
       setSubmitting(false);
     }
   }
+
+  const myApplication = useMemo(
+    () => requests.find((req) => req.isMine) ?? null,
+    [requests],
+  );
+
+  const showStatusView = myApplication != null && !showForm;
 
   return (
     <ScrollView
@@ -548,41 +625,45 @@ export function PoliticianRequestScreen() {
       contentContainerStyle={{ paddingBottom: 40 }}
       showsVerticalScrollIndicator={false}
     >
-      <View className="mx-5 mt-4">
-        <Text className="text-[15px] leading-[22px]" style={{ color: APP_INK_MUTED }}>
-          {t("politicianRequest.intro")}
-        </Text>
+      {!showStatusView ? (
+        <View className="mx-5 mt-4">
+          <Text className="text-[15px] leading-[22px]" style={{ color: APP_INK_MUTED }}>
+            {t("politicianRequest.introShort")}
+          </Text>
 
-        <View className="mt-4 flex-row flex-wrap gap-2">
-          <Pressable
-            onPress={() => setShowForm((v) => !v)}
-            className="flex-row items-center rounded-full px-4 py-2 active:opacity-90"
-            style={[{ backgroundColor: APP_PRIMARY }, APP_CTA_SHADOW]}
-          >
-            <MaterialIcons name="person-add" size={18} color="#fff" />
-            <Text className="ml-2 font-button text-sm text-white">
-              {showForm
-                ? t("politicianRequest.hideForm")
-                : t("politicianRequest.submitCta")}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => void onRefresh()}
-            disabled={refreshing}
-            className="flex-row items-center rounded-full px-4 py-2 active:opacity-80"
-            style={{ backgroundColor: APP_SURFACE_LAVENDER }}
-          >
-            {refreshing ? (
-              <ActivityIndicator size="small" color={APP_PRIMARY} />
-            ) : (
-              <MaterialIcons name="refresh" size={18} color={APP_PRIMARY} />
-            )}
-            <Text className="ml-2 font-button text-sm" style={{ color: APP_PRIMARY }}>
-              {t("common.retry")}
-            </Text>
-          </Pressable>
+          <View className="mt-4 flex-row flex-wrap gap-2">
+            {canSubmitNewApplication ? (
+              <Pressable
+                onPress={() => setShowForm((v) => !v)}
+                className="flex-row items-center rounded-full px-4 py-2 active:opacity-90"
+                style={[{ backgroundColor: APP_PRIMARY }, APP_CTA_SHADOW]}
+              >
+                <MaterialIcons name="person-add" size={18} color="#fff" />
+                <Text className="ml-2 font-button text-sm text-white">
+                  {showForm
+                    ? t("politicianRequest.hideForm")
+                    : t("politicianRequest.submitCta")}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-      </View>
+      ) : null}
+
+      {showStatusView && myApplication ? (
+        <PoliticianApplicationStatusView
+          request={myApplication}
+          paymentStatus={paymentByAppId[myApplication.id]}
+          paymentLoading={paymentLoadingId === myApplication.id}
+          paying={payingId === myApplication.id}
+          onPay={() => void onPay(myApplication.id)}
+          paymentLabels={paymentLabels}
+          onResubmit={() => setShowForm(true)}
+          showRefresh={myApplication.status !== "verified"}
+          onRefresh={() => void onRefresh()}
+          refreshing={refreshing}
+        />
+      ) : null}
 
       {showForm ? (
         <View className="mx-5 mt-4 p-4" style={APP_CARD_SHELL}>
@@ -673,7 +754,7 @@ export function PoliticianRequestScreen() {
           </View>
 
           <PrimaryCta
-            label={t("politicianRequest.submitCta")}
+            label={t("politicianRequest.submitAndPayCta")}
             onPress={() => void onSubmit()}
             loading={submitting}
             disabled={submitting}
@@ -681,54 +762,52 @@ export function PoliticianRequestScreen() {
         </View>
       ) : null}
 
-      <View className="mx-5 mt-5">
-        <Text className="mb-3 font-heading text-lg" style={{ color: APP_PRIMARY }}>
-          {t("politicianRequest.listTitle")}
-        </Text>
-
-        {loading ? (
-          <ActivityIndicator color={APP_PRIMARY} style={{ marginTop: 24 }} />
-        ) : error ? (
-          <View className="p-4" style={APP_CARD_SHELL}>
-            <Text className="text-center text-red-700">{error}</Text>
-          </View>
-        ) : requests.length === 0 ? (
-          <View className="items-center p-6" style={APP_CARD_SHELL}>
-            <MaterialIcons name="inbox" size={40} color={APP_PRIMARY} />
-            <Text
-              className="mt-3 text-center text-base"
-              style={{ color: APP_INK_MUTED }}
-            >
-              {t("politicianRequest.empty")}
-            </Text>
-          </View>
-        ) : (
-          requests.map((req) => {
-            const msgKey = statusMessageKey(req.status);
-            return (
-              <View key={`${req.id}-${req.email}`}>
-                <PoliticianRequestCard
-                  request={req}
-                  statusLabel={t(`politicianRequest.status.${req.status}`)}
-                  territoryLabel={t(`politicianRequest.territory.${req.territoryType}`)}
-                  submittedLabel={t("politicianRequest.submitted")}
-                  yoursLabel={t("politicianRequest.yours")}
-                  message={msgKey ? t(msgKey) : undefined}
-                />
-                {req.isMine ? (
-                  <PoliticianPaymentPanel
-                    paymentStatus={paymentByAppId[req.id]}
-                    loading={paymentLoadingId === req.id}
-                    paying={payingId === req.id}
-                    onPay={() => void onPay(req.id)}
-                    labels={paymentLabels}
+      {!showStatusView && !showForm ? (
+        <View className="mx-5 mt-5">
+          {loading ? (
+            <ActivityIndicator color={APP_PRIMARY} style={{ marginTop: 24 }} />
+          ) : error ? (
+            <View className="p-4" style={APP_CARD_SHELL}>
+              <Text className="text-center text-red-700">{error}</Text>
+            </View>
+          ) : requests.length === 0 ? (
+            <View className="items-center p-6" style={APP_CARD_SHELL}>
+              <MaterialIcons name="inbox" size={40} color={APP_PRIMARY} />
+              <Text
+                className="mt-3 text-center text-base"
+                style={{ color: APP_INK_MUTED }}
+              >
+                {t("politicianRequest.empty")}
+              </Text>
+            </View>
+          ) : (
+            requests.map((req) => {
+              const msgKey = statusMessageKey(req.status);
+              return (
+                <View key={`${req.id}-${req.email}`}>
+                  <PoliticianRequestCard
+                    request={req}
+                    statusLabel={t(`politicianRequest.status.${req.status}`)}
+                    territoryLabel={t(`politicianRequest.territory.${req.territoryType}`)}
+                    submittedLabel={t("politicianRequest.submitted")}
+                    yoursLabel={t("politicianRequest.yours")}
+                    message={msgKey ? t(msgKey) : undefined}
                   />
-                ) : null}
-              </View>
-            );
-          })
-        )}
-      </View>
+                  {req.isMine ? (
+                    <PoliticianPaymentPanel
+                      paymentStatus={paymentByAppId[req.id]}
+                      loading={paymentLoadingId === req.id}
+                      paying={payingId === req.id}
+                      onPay={() => void onPay(req.id)}
+                      labels={paymentLabels}
+                    />
+                  ) : null}
+                </View>
+              );
+            })
+          )}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

@@ -78,7 +78,8 @@
           "color": "#7134B0"
         }
       ],
-      "expo-localization"
+      "expo-localization",
+      "expo-web-browser"
     ],
     "extra": {
       "eas": {

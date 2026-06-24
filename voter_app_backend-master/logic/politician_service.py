@@ -252,7 +252,9 @@ def serialize_politician_row(row: dict[str, Any]) -> dict[str, Any]:
         due_dt = sla_due if isinstance(sla_due, datetime) else datetime.fromisoformat(str(sla_due))
         sla_overdue = datetime.utcnow() > due_dt
 
-    return {
+    from logic.politician_premium_service import premium_payload_from_row
+
+    base = {
         "id": int(row["politicianID"]),
         "fullName": row.get("fullName") or "",
         "email": row.get("email") or "",
@@ -274,6 +276,8 @@ def serialize_politician_row(row: dict[str, Any]) -> dict[str, Any]:
         "slaDueAt": sla_due.isoformat() if isinstance(sla_due, datetime) else sla_due,
         "slaOverdue": sla_overdue,
     }
+    base.update(premium_payload_from_row(row))
+    return base
 
 
 def politician_session_payload(row: dict[str, Any], token: str) -> dict[str, Any]:
@@ -284,6 +288,8 @@ def politician_session_payload(row: dict[str, Any], token: str) -> dict[str, Any
         "fullName": base["fullName"],
         "status": base["status"],
         "figureId": base["figureId"],
+        "premiumActive": base.get("premiumActive", False),
+        "premiumStatus": base.get("premiumStatus", "none"),
     }
 
 
@@ -352,13 +358,16 @@ def validate_politician_signup_email(
 
     cursor.execute(
         """
-        SELECT politicianID FROM politicianAccount
+        SELECT politicianID, accountStatus FROM politicianAccount
         WHERE LOWER(email) = LOWER(%(email)s) LIMIT 1
         """,
         {"email": normalized},
     )
-    if cursor.fetchone():
-        return False, "email already registered"
+    existing = cursor.fetchone()
+    if existing:
+        status = str(existing.get("accountStatus") or "").strip().lower()
+        if status != "rejected":
+            return False, "email already registered"
 
     cursor.execute(
         """

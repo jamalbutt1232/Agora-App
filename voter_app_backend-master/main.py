@@ -102,14 +102,27 @@ class webhook(Resource):
                 if event_type == 'checkout.session.completed':
                     session_id = obj.get('id')
                     metadata = obj.get('metadata') or {}
-                    if metadata.get('payment_type') == 'politician_registration':
+                    payment_type = metadata.get('payment_type')
+                    if payment_type == 'politician_registration':
                         from logic.politician_stripe import politician_checkout_completed
 
                         result = politician_checkout_completed(session_id)
+                    elif payment_type == 'politician_premium':
+                        from logic.politician_premium_stripe import politician_premium_checkout_completed
+
+                        result = politician_premium_checkout_completed(session_id)
                     else:
                         from logic.citizen_stripe import citizen_checkout_completed
 
                         result = citizen_checkout_completed(session_id)
+                elif event_type in ('customer.subscription.updated', 'customer.subscription.created'):
+                    from logic.politician_premium_stripe import politician_premium_subscription_updated
+
+                    result = politician_premium_subscription_updated(obj)
+                elif event_type == 'customer.subscription.deleted':
+                    from logic.politician_premium_stripe import politician_premium_subscription_deleted
+
+                    result = politician_premium_subscription_deleted(obj)
                 elif event_type == 'payment_intent.succeeded':
                     from logic.politician_stripe import politician_payment_intent_succeeded
 

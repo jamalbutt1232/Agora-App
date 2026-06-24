@@ -12,7 +12,7 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER,
 } from "../constants/appTheme";
-import { useVerifiedPolitician } from "../hooks/useVerifiedPolitician";
+import { usePoliticianApplicant } from "../hooks/usePoliticianApplicant";
 import { clearPoliticianRequestCache } from "../services/politicianRequestStorage";
 import { clearCitizenSession } from "../services/storageService";
 import { useAuthStore } from "../store/authStore";
@@ -99,11 +99,11 @@ export function HomeDrawer({ visible, onClose }: Props) {
   const { t } = useTranslation();
   const navigation = useNavigation<HomeNav>();
   const insets = useSafeAreaInsets();
-  const { isVerifiedPolitician } = useVerifiedPolitician();
+  const { isVerifiedPolitician } = usePoliticianApplicant();
 
   const menuRows: DrawerRow[] = isVerifiedPolitician
     ? [{ key: "dashboard", icon: "dashboard", kind: "politician-dashboard" }, ...BASE_MENU_ROWS]
-    : BASE_MENU_ROWS;
+    : BASE_MENU_ROWS.filter((row) => row.key !== "premium");
 
   function onLogout() {
     const userId = useAuthStore.getState().session?.userId;

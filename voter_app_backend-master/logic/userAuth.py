@@ -26,6 +26,7 @@ from logic.password_reset import (
     password_reset_success_response,
     safe_check_password_reset_rate_limit,
 )
+from logic.email_delivery import deliver_verification_email
 from logic.geo_public import register_geo_public_routes
 from logic.google_auth import (
     GoogleTokenError,
@@ -55,7 +56,10 @@ mail = Mail(app)
 
 
 def _skip_smtp_email() -> bool:
-    return os.environ.get("SKIP_SIGNUP_EMAIL", "").lower() in ("1", "true", "yes", "on")
+    """Legacy helper — prefer logic.email_delivery.should_use_dev_email_fallback()."""
+    from logic.email_delivery import should_use_dev_email_fallback
+
+    return should_use_dev_email_fallback()
 
 
 def _parse_signup_age_int(dob_raw, age_raw):
@@ -199,27 +203,22 @@ class signUp(Resource):
             log_handler_error(e)
             return {"error": "SQL query fail"}, 500
 
-        try:
-            if _skip_smtp_email():
-                # Local dev: no SMTP; read the code in the Flask console.
-                print(f"[signup] SKIP_SIGNUP_EMAIL — vCode for {email}: {vCode}")
-            else:
-                mail.send_message(
-                    "Verification code for AGORA",
-                    sender=app.config["MAIL_USERNAME"],
-                    recipients=[email],
-                    body=f"code = {vCode}",
-                )
-        except Exception as e:
-            # Remove row so the user can retry signup after fixing SMTP or using SKIP_SIGNUP_EMAIL.
+        sent_ok, send_err = deliver_verification_email(
+            mail,
+            app,
+            to=email,
+            subject="Verification code for AGORA",
+            code=vCode,
+            context="signup",
+        )
+        if not sent_ok:
             try:
                 cursor.execute("DELETE FROM users WHERE email = %s", (email,))
                 conn.commit()
             except Exception:
                 pass
             conn.close()
-            log_handler_error(e)
-            return {"error": "Email send failed"}, 500
+            return {"error": send_err or "Could not send verification email. Please try again later."}, 500
 
         conn.close()
         return {"rows affected": cursor.rowcount}, 200
@@ -389,23 +388,20 @@ class requestReset(Resource):
         finally:
             conn.close()
 
-        try:
-            if _skip_smtp_email():
-                print(f"[requestReset] SKIP_SIGNUP_EMAIL — vCode for {email}: {v_code}")
-            else:
-                mail.send_message(
-                    "Reset code for AGORA",
-                    sender=app.config["MAIL_USERNAME"],
-                    recipients=[email],
-                    body=f"code = {v_code}",
-                )
-        except Exception as e:
-            log_handler_error(e)
+        sent_ok, send_err = deliver_verification_email(
+            mail,
+            app,
+            to=email,
+            subject="Reset code for AGORA",
+            code=v_code,
+            context="password_reset",
+        )
+        if not sent_ok:
             logger.warning(
                 "Password reset email delivery failed for userID=%s",
                 row.get("userID"),
             )
-            return {"error": "unable to send reset code"}, 500
+            return {"error": send_err or "Could not send reset code. Please try again later."}, 500
 
         logger.info("Password reset code sent for userID=%s", row.get("userID"))
         return password_reset_success_response()
