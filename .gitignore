@@ -150,6 +150,7 @@ votingApp-new/.tmp-expo-bundle-check/
 votingApp-new/eas-inspect/
 
 # Flutter generated files
+votingApp-master/flutter/
 votingApp-master/flutter/build/
 votingApp-master/flutter/.dart_tool/
 
@@ -171,3 +172,5 @@ voter_app_backend-master/pytest-full-output.txt
 
 # Archives
 *.tar.gz
+
+docs/
