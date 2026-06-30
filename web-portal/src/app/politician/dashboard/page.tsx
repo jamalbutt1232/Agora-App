@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Card,
@@ -12,18 +12,51 @@ import {
 import { Button } from "@/components/ui/button";
 import { VerifiedBadge } from "@/components/common/verified-badge";
 import { LoadingBlock } from "@/components/common/state-messages";
-import { fetchPremiumSummary, fetchTrendsAnalytics } from "@/lib/api/premium";
+import { fetchPremiumSummary } from "@/lib/api/premium";
+import { fetchPoliticianDashboard } from "@/lib/api/politician";
 import { ApprovalIndexChart, type TrendPoint } from "@/components/politician/approval-index-chart";
+import { dashboardTrendToApprovalPoints } from "@/lib/utils/approvalTrend";
 import { getPoliticianSessionJson, getPoliticianToken } from "@/lib/auth/session";
 import { routes } from "@/config/routes";
 import type { PoliticianSession } from "@/types/politician";
+
+const REFRESH_MS = 60_000;
+
+function currentApprovalPercent(likes: number, dislikes: number): number | null {
+  const total = likes + dislikes;
+  if (total === 0) return null;
+  return Math.round((likes / total) * 1000) / 10;
+}
 
 export default function PoliticianDashboardPage() {
   const [session, setSession] = useState<PoliticianSession | null>(null);
   const [premiumLocked, setPremiumLocked] = useState(true);
   const [trendPoints, setTrendPoints] = useState<TrendPoint[]>([]);
+  const [approvalNow, setApprovalNow] = useState<number | null>(null);
   const [trendsLoading, setTrendsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  const loadApprovalData = useCallback(async (token: string) => {
+    setTrendsLoading(true);
+    try {
+      const dashboard = await fetchPoliticianDashboard(token);
+      const figure = dashboard.publicFigure;
+      if (!figure) {
+        setTrendPoints([]);
+        setApprovalNow(null);
+        return;
+      }
+      const likes = figure.likes ?? 0;
+      const dislikes = figure.dislikes ?? 0;
+      setApprovalNow(currentApprovalPercent(likes, dislikes));
+      setTrendPoints(dashboardTrendToApprovalPoints(figure.trend ?? []));
+    } catch {
+      setTrendPoints([]);
+      setApprovalNow(null);
+    } finally {
+      setTrendsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const raw = getPoliticianSessionJson();
@@ -34,31 +67,41 @@ export default function PoliticianDashboardPage() {
       setLoading(false);
       return;
     }
-    fetchPremiumSummary(token)
-      .then(async (s) => {
-        setPremiumLocked(s.locked);
-        if (!s.locked) {
-          setTrendsLoading(true);
-          try {
-            const trends = await fetchTrendsAnalytics(token, "weekly");
-            setTrendPoints(
-              (trends.points ?? [])
-                .filter((p) => !p.hidden)
-                .map((p) => ({
-                  label: String(p.period ?? p.periodStart ?? "—"),
-                  votes: p.voteCount ?? 0,
-                })),
-            );
-          } catch {
-            setTrendPoints([]);
-          } finally {
-            setTrendsLoading(false);
-          }
-        }
-      })
-      .catch(() => setPremiumLocked(true))
-      .finally(() => setLoading(false));
-  }, []);
+
+    let cancelled = false;
+
+    async function bootstrap() {
+      try {
+        const summary = await fetchPremiumSummary(token!);
+        if (!cancelled) setPremiumLocked(summary.locked);
+      } catch {
+        if (!cancelled) setPremiumLocked(true);
+      }
+      await loadApprovalData(token!);
+      if (!cancelled) setLoading(false);
+    }
+
+    void bootstrap();
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadApprovalData(token);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void loadApprovalData(token);
+      }
+    }, REFRESH_MS);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, [loadApprovalData]);
 
   const verified = session?.status === "verified";
 
@@ -93,7 +136,11 @@ export default function PoliticianDashboardPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ApprovalIndexChart points={trendPoints} loading={trendsLoading} />
+          <ApprovalIndexChart
+            points={trendPoints}
+            loading={trendsLoading}
+            currentApprovalPercent={approvalNow}
+          />
         </CardContent>
       </Card>
 

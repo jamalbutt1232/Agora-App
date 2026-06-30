@@ -1,8 +1,7 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { Picker } from "@react-native-picker/picker";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Modal, Pressable, Text, View } from "react-native";
+import { FlatList, Modal, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AuthFieldShell } from "../auth/AuthFieldShell";
@@ -20,20 +19,20 @@ type Props = {
   minimumDate?: Date;
 };
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+const MONTH_KEYS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+] as const;
 
 function parseParts(value: string, fallback: Date) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
@@ -75,12 +74,66 @@ function formatDisplayDate(value: string, locale: string): string {
   }
 }
 
+type ColumnOption = { label: string; value: number };
+
+function DateColumn({
+  title,
+  options,
+  value,
+  onChange,
+}: {
+  title: string;
+  options: ColumnOption[];
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <View className="flex-1">
+      <Text className="py-2 text-center text-xs font-medium uppercase" style={{ color: APP_INK_MUTED }}>
+        {title}
+      </Text>
+      <FlatList
+        data={options}
+        keyExtractor={(item) => String(item.value)}
+        style={{ maxHeight: 220 }}
+        showsVerticalScrollIndicator
+        initialScrollIndex={Math.max(
+          0,
+          options.findIndex((o) => o.value === value),
+        )}
+        getItemLayout={(_, index) => ({ length: 44, offset: 44 * index, index })}
+        renderItem={({ item }) => {
+          const selected = item.value === value;
+          return (
+            <Pressable
+              onPress={() => onChange(item.value)}
+              className="mx-1 min-h-[44px] items-center justify-center rounded-lg px-2"
+              style={{
+                backgroundColor: selected ? APP_SURFACE_LAVENDER : "transparent",
+              }}
+            >
+              <Text
+                className="text-base"
+                style={{
+                  color: selected ? APP_PRIMARY : "#111827",
+                  fontWeight: selected ? "600" : "400",
+                }}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        }}
+      />
+    </View>
+  );
+}
+
 export function DatePickerField({ label, value, onChange, minimumDate }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
-  const locale =
-    typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().locale : "en";
+  const locale = i18n.language === "it" ? "it-IT" : "en-US";
 
   const min = useMemo(() => {
     const d = minimumDate ? new Date(minimumDate) : new Date();
@@ -113,6 +166,15 @@ export function DatePickerField({ label, value, onChange, minimumDate }: Props) 
   const days = useMemo(
     () => Array.from({ length: dayCount }, (_, i) => i + 1),
     [dayCount],
+  );
+
+  const monthOptions = useMemo<ColumnOption[]>(
+    () =>
+      MONTH_KEYS.map((key, index) => ({
+        value: index + 1,
+        label: t(`politicianSubmit.months.${key}`),
+      })),
+    [t],
   );
 
   useEffect(() => {
@@ -187,40 +249,25 @@ export function DatePickerField({ label, value, onChange, minimumDate }: Props) 
               </Pressable>
             </View>
 
-            <View className="flex-row px-2">
-              <View className="flex-1">
-                <Text className="py-2 text-center text-xs font-medium uppercase" style={{ color: APP_INK_MUTED }}>
-                  {t("politicianSubmit.dayLabel")}
-                </Text>
-                <Picker
-                  selectedValue={Math.min(day, dayCount)}
-                  onValueChange={(v) => setDay(Number(v))}
-                >
-                  {days.map((d) => (
-                    <Picker.Item key={d} label={String(d)} value={d} />
-                  ))}
-                </Picker>
-              </View>
-              <View className="flex-[1.4]">
-                <Text className="py-2 text-center text-xs font-medium uppercase" style={{ color: APP_INK_MUTED }}>
-                  {t("politicianSubmit.monthLabel")}
-                </Text>
-                <Picker selectedValue={month} onValueChange={(v) => setMonth(Number(v))}>
-                  {MONTHS.map((name, index) => (
-                    <Picker.Item key={name} label={name} value={index + 1} />
-                  ))}
-                </Picker>
-              </View>
-              <View className="flex-1">
-                <Text className="py-2 text-center text-xs font-medium uppercase" style={{ color: APP_INK_MUTED }}>
-                  {t("politicianSubmit.yearLabel")}
-                </Text>
-                <Picker selectedValue={year} onValueChange={(v) => setYear(Number(v))}>
-                  {years.map((y) => (
-                    <Picker.Item key={y} label={String(y)} value={y} />
-                  ))}
-                </Picker>
-              </View>
+            <View className="flex-row px-2 pb-2">
+              <DateColumn
+                title={t("politicianSubmit.dayLabel")}
+                options={days.map((d) => ({ label: String(d), value: d }))}
+                value={Math.min(day, dayCount)}
+                onChange={setDay}
+              />
+              <DateColumn
+                title={t("politicianSubmit.monthLabel")}
+                options={monthOptions}
+                value={month}
+                onChange={setMonth}
+              />
+              <DateColumn
+                title={t("politicianSubmit.yearLabel")}
+                options={years.map((y) => ({ label: String(y), value: y }))}
+                value={year}
+                onChange={setYear}
+              />
             </View>
           </Pressable>
         </Pressable>

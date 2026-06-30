@@ -1,7 +1,8 @@
 import { MaterialIcons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ActivityIndicator,
@@ -203,8 +204,18 @@ function NoVotesSection({
 export function RankingsScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<Nav>();
+  const qc = useQueryClient();
   const { width } = useWindowDimensions();
   const rankingsQ = useRankingsQuery();
+
+  useFocusEffect(
+    useCallback(() => {
+      const state = qc.getQueryState(rankingsQ.queryKey);
+      if (state?.isInvalidated) {
+        void rankingsQ.refetch();
+      }
+    }, [qc, rankingsQ]),
+  );
 
   const gutter = 12;
   const columnWidth = Math.max(150, (width - 32 - gutter) / 2);

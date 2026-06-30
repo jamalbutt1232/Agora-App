@@ -12,49 +12,69 @@ import {
 
 export type TrendPoint = {
   label: string;
-  votes: number;
+  approvalPercent: number;
+  likes?: number;
+  dislikes?: number;
 };
 
 type Props = {
   points?: TrendPoint[];
   loading?: boolean;
+  currentApprovalPercent?: number | null;
 };
 
-/** Live Premium trends — empty state when no data or locked. */
-export function ApprovalIndexChart({ points, loading }: Props) {
+/** Live approval index trend — daily like share (%). */
+export function ApprovalIndexChart({ points, loading, currentApprovalPercent }: Props) {
   if (loading) {
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">Loading trends…</p>
+      <p className="py-12 text-center text-sm text-muted-foreground">Loading approval index…</p>
     );
   }
 
   if (!points || points.length === 0) {
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
-        No trend data yet, or buckets are suppressed for privacy. Unlock Premium analytics for
-        weekly and monthly vote trends.
-      </p>
+      <div className="py-12 text-center text-sm text-muted-foreground">
+        {currentApprovalPercent != null ? (
+          <p className="text-lg font-semibold text-foreground">
+            Current approval: {currentApprovalPercent}%
+          </p>
+        ) : null}
+        <p className="mt-2">No trend data yet. Votes will appear here as citizens evaluate your profile.</p>
+      </div>
     );
   }
 
   return (
-    <div className="h-[280px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={points}>
-          <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-          <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-          <YAxis tick={{ fontSize: 12 }} allowDecimals={false} />
-          <Tooltip />
-          <Line
-            type="monotone"
-            dataKey="votes"
-            stroke="hsl(var(--primary))"
-            strokeWidth={2}
-            dot={{ r: 3 }}
-            name="Votes"
-          />
-        </LineChart>
-      </ResponsiveContainer>
+    <div className="space-y-3">
+      {currentApprovalPercent != null ? (
+        <p className="text-sm text-muted-foreground">
+          Current approval:{" "}
+          <span className="font-semibold text-foreground">{currentApprovalPercent}%</span>
+        </p>
+      ) : null}
+      <div className="h-[280px] w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={points}>
+            <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+            <XAxis dataKey="label" tick={{ fontSize: 12 }} />
+            <YAxis tick={{ fontSize: 12 }} domain={[0, 100]} unit="%" />
+            <Tooltip
+              formatter={(value) => [
+                `${Number(value ?? 0)}%`,
+                "Approval",
+              ]}
+            />
+            <Line
+              type="monotone"
+              dataKey="approvalPercent"
+              stroke="hsl(var(--primary))"
+              strokeWidth={2}
+              dot={{ r: 3 }}
+              name="Approval"
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

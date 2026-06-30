@@ -27,6 +27,7 @@ from logic.password_reset import (
     safe_check_password_reset_rate_limit,
 )
 from logic.email_delivery import deliver_verification_email
+from logic.email_normalize import normalize_email
 from logic.geo_public import register_geo_public_routes
 from logic.google_auth import (
     GoogleTokenError,
@@ -107,7 +108,7 @@ class signUp(Resource):
     def post(self):
         try:
             uName = merged_payload()["uName"]
-            email = merged_payload()["email"]
+            email = normalize_email(merged_payload()["email"])
             cID = merged_payload()["cID"]
             password = merged_payload()["pass"]
         except Exception as e:
@@ -226,7 +227,7 @@ class signUp(Resource):
 class verify(Resource):
     def post(self):
         try:
-            email = merged_payload()['email']
+            email = normalize_email(merged_payload()['email'])
             vCode = merged_payload()['vCode']
             # print(merged_payload())
         except Exception as e:
@@ -242,7 +243,7 @@ class verify(Resource):
       
         query = '''
             update users set verified = 1
-            where email = %(email)s and vCode = %(vCode)s   
+            where LOWER(TRIM(email)) = %(email)s and vCode = %(vCode)s   
         '''
 
         try:
@@ -259,7 +260,7 @@ class verify(Resource):
 class login(Resource):
     def post(self):
         try:
-            email = merged_payload()['email']
+            email = normalize_email(merged_payload()['email'])
             password = merged_payload()['pass']
         except Exception as e:
             # print(e)
@@ -275,7 +276,7 @@ class login(Resource):
                 """
                 SELECT userID, passwordHash, Uname, gender, cityID, age,
                        verified, premiumUser, picture
-                FROM users WHERE email = %(email)s
+                FROM users WHERE LOWER(TRIM(email)) = %(email)s
                 """,
                 {"email": email},
             )
@@ -410,7 +411,7 @@ class requestReset(Resource):
 class resetPassword(Resource):
     def post(self):
         try:
-            email = merged_payload()['email']
+            email = normalize_email(merged_payload()['email'])
             vCode = merged_payload()['vCode']
             newPassword = merged_payload()['password']
         except Exception as e:
@@ -428,7 +429,7 @@ class resetPassword(Resource):
             cursor.execute(
                 """
                 update users set passwordHash = %(hash)s
-                where email = %(email)s and vCode = %(vCode)s
+                where LOWER(TRIM(email)) = %(email)s and vCode = %(vCode)s
                 """,
                 {
                     "hash": pw_hash.decode("utf-8"),

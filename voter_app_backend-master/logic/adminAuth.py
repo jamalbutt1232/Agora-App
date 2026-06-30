@@ -9,6 +9,7 @@ from functools import wraps
 
 from logic.app_config import apply_flask_config, jwt_secret
 from logic.db import DB
+from logic.email_normalize import normalize_email
 from logic.login_security import (
     check_bcrypt_password,
     invalid_credentials_response,
@@ -45,7 +46,7 @@ class login(Resource):
     def post(self):
         try:
             p = merged_payload()
-            email = p.get('email')
+            email = normalize_email(p.get('email'))
             password = p.get('pass')
         except Exception as e:
             log_handler_error(e)
@@ -57,7 +58,7 @@ class login(Resource):
         cursor = conn.cursor(dictionary=True)
         try:
             cursor.execute(
-                "SELECT * FROM admins WHERE email = %(email_)s",
+                "SELECT * FROM admins WHERE LOWER(TRIM(email)) = %(email_)s",
                 {"email_": email},
             )
             ret = cursor.fetchall()

@@ -8,6 +8,7 @@ from PIL import Image
 
 from logic.db import DB
 from logic.jwt_auth import decode_citizen_user_id, token_required
+from logic.email_normalize import normalize_email
 from logic.request_payload import merged_payload
 from logic.r2_uploads import (
     canonical_profile_picture_url,
@@ -50,7 +51,7 @@ class changeDetails(Resource):
     def post(self):
         try:
             uName = merged_payload()["uName"]
-            email = merged_payload()["email"]
+            email = normalize_email(merged_payload()["email"])
             gender = merged_payload()["gender"]
             cID = merged_payload()["cID"]
             age = merged_payload()["age"]
@@ -61,6 +62,30 @@ class changeDetails(Resource):
         if not uName or not email or not gender or not age or not cID:
             return {"error": "empty post variables"}, 400
 
+        try:
+            city_id_int = int(cID)
+        except (TypeError, ValueError):
+            return {"error": "invalid city"}, 400
+
+        conn = DB.connection.get_connection()
+        cursor = conn.cursor(dictionary=True)
+
+        cursor.execute(
+            "SELECT provinceID FROM city WHERE cityID = %s",
+            (city_id_int,),
+        )
+        city_row = cursor.fetchone()
+        if not city_row:
+            conn.close()
+            return {"error": "invalid city"}, 400
+        province_id = int(city_row["provinceID"])
+
+        query = """
+            update users set Uname=%(uname)s, gender=%(gender)s, age=%(age)s,
+                cityID=%(cID)s, provinceID=%(provinceID)s
+            where LOWER(TRIM(email)) = %(email)s
+        """
+
         pic_raw = (merged_payload().get("picture") or "").strip()
         remove_pic = str(merged_payload().get("removePicture") or "").lower() in (
             "1",
@@ -69,14 +94,6 @@ class changeDetails(Resource):
         )
         picture_url = None
         saved_picture = None
-
-        conn = DB.connection.get_connection()
-        cursor = conn.cursor(dictionary=True)
-
-        query = """
-            update users set Uname=%(uname)s, gender=%(gender)s, age=%(age)s, cityID=%(cID)s
-            where email = %(email)s
-        """
 
         api_base = request_public_api_base_url()
 
@@ -87,13 +104,14 @@ class changeDetails(Resource):
                     "uname": uName,
                     "gender": gender,
                     "age": age,
-                    "cID": cID,
+                    "cID": city_id_int,
+                    "provinceID": province_id,
                     "email": email,
                 },
             )
             if remove_pic:
                 cursor.execute(
-                    "update users set picture = NULL where email = %(email)s",
+                    "update users set picture = NULL where LOWER(TRIM(email)) = %(email)s",
                     {"email": email},
                 )
                 saved_picture = None
@@ -109,7 +127,7 @@ class changeDetails(Resource):
                 if direct_url:
                     picture_url = direct_url
                     cursor.execute(
-                        "update users set picture = %(pic)s where email = %(email)s",
+                        "update users set picture = %(pic)s where LOWER(TRIM(email)) = %(email)s",
                         {"pic": picture_url, "email": email},
                     )
                 else:
@@ -133,7 +151,7 @@ class changeDetails(Resource):
                             raise RuntimeError(str(upload_err))
                         picture_url = public_object_url(obj_key)
                         cursor.execute(
-                            "update users set picture = %(pic)s where email = %(email)s",
+                            "update users set picture = %(pic)s where LOWER(TRIM(email)) = %(email)s",
                             {"pic": picture_url, "email": email},
                         )
                     except Exception as exc:
@@ -145,7 +163,7 @@ class changeDetails(Resource):
                 saved_picture = picture_url
             if pic_raw and not saved_picture and not remove_pic:
                 cursor.execute(
-                    "SELECT picture FROM users WHERE email = %(email)s",
+                    "SELECT picture FROM users WHERE LOWER(TRIM(email)) = %(email)s",
                     {"email": email},
                 )
                 row = cursor.fetchone()

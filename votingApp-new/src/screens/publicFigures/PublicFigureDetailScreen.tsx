@@ -181,6 +181,7 @@ export function PublicFigureDetailScreen() {
       void qc.invalidateQueries({ queryKey: ["pfVotes", figureId] });
       void qc.invalidateQueries({ queryKey: ["pfTrend", figureId] });
       void qc.invalidateQueries({ queryKey: ["pfRanking", figureId] });
+      void qc.invalidateQueries({ queryKey: ["rankings"] });
     },
     onError: (e: Error) => {
       const msg = e.message.toLowerCase();

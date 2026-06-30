@@ -23,7 +23,7 @@ export async function citizenChangeDetails(input: {
 }): Promise<ChangeDetailsResult> {
   const body = new URLSearchParams();
   body.set("uName", input.uName.trim());
-  body.set("email", input.email.trim());
+  body.set("email", input.email.trim().toLowerCase());
   body.set("gender", input.gender);
   body.set("cID", input.cID.trim());
   body.set("age", input.age.trim());

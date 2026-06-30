@@ -1,7 +1,7 @@
 import { appAlert } from "../../utils/appAlert";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Platform,
@@ -63,6 +63,7 @@ export function EditProfileScreen() {
   const [provinceId, setProvinceId] = useState("");
   const [cityId, setCityId] = useState(sessionCityId);
   const [provinceUserChanged, setProvinceUserChanged] = useState(false);
+  const cityInitializedRef = useRef(false);
   const [name, setName] = useState(session?.uName ?? "");
   const [gender, setGender] = useState(
     normalizeSelectValue(session?.gender === "f" ? "f" : "m"),
@@ -101,14 +102,13 @@ export function EditProfileScreen() {
   ]);
 
   useEffect(() => {
-    if (provinceUserChanged) return;
+    if (cityInitializedRef.current || provinceUserChanged) return;
     if (!sessionCityId || cityOptions.length === 0) return;
     if (cityOptions.some((c) => sameSelectValue(c.cityID, sessionCityId))) {
-      if (!sameSelectValue(cityId, sessionCityId)) {
-        setCityId(sessionCityId);
-      }
+      setCityId(sessionCityId);
+      cityInitializedRef.current = true;
     }
-  }, [cityOptions, sessionCityId, cityId, provinceUserChanged]);
+  }, [cityOptions, sessionCityId, provinceUserChanged]);
 
   useEffect(() => {
     if (!provinceUserChanged) return;
@@ -140,6 +140,7 @@ export function EditProfileScreen() {
 
   function onProvinceChange(nextProvinceId: string) {
     setProvinceUserChanged(true);
+    cityInitializedRef.current = true;
     setProvinceId(normalizeSelectValue(nextProvinceId));
     setCityId("");
   }

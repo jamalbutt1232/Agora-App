@@ -84,6 +84,35 @@ export async function fetchPoliticianProfile(
   return apiGet<PoliticianSession>("/politician/me", { token });
 }
 
+export type PoliticianDashboardPublicFigure = {
+  figureId: number;
+  name: string;
+  designation?: string | null;
+  picture?: string | null;
+  likes: number;
+  dislikes: number;
+  goldenVotes?: number;
+  trend?: Array<{
+    recordDate?: string;
+    answer?: number | string | boolean | null;
+    frequency?: number;
+    isGolden?: number | boolean | string | null;
+    isGoldenvote?: number | boolean | string | null;
+  }>;
+};
+
+export type PoliticianDashboardBundle = {
+  publicFigure: PoliticianDashboardPublicFigure | null;
+  consultations: unknown[];
+  polls: unknown[];
+};
+
+export async function fetchPoliticianDashboard(
+  token: string,
+): Promise<PoliticianDashboardBundle> {
+  return apiGet<PoliticianDashboardBundle>("/politician/dashboard", { token });
+}
+
 export async function fetchPoliticianStatus(
   token: string,
 ): Promise<PoliticianApplicationDetail> {

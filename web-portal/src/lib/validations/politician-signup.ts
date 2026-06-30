@@ -9,7 +9,11 @@ export const territoryTypes = [
 
 export const politicianSignupSchema = z.object({
   fullName: z.string().min(2, "Enter your full name"),
-  email: z.string().email("Enter a valid email"),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Enter a valid email"),
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
@@ -28,12 +32,12 @@ export const politicianSignupSchema = z.object({
 export type PoliticianSignupFormValues = z.infer<typeof politicianSignupSchema>;
 
 export const politicianLoginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1, "Password is required"),
 });
 
 export const adminLoginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1, "Password is required"),
 });
 
