@@ -1,5 +1,10 @@
 export const routes = {
   home: "/",
+  legal: {
+    privacy: "/privacy-policy",
+    terms: "/terms-and-conditions",
+    contact: "/contact",
+  },
   auth: {
     politicianLogin: "/auth/politician-login",
     politicianSignup: "/auth/politician-signup",

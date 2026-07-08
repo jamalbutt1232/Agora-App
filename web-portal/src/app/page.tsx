@@ -83,6 +83,29 @@ export default function HomePage() {
           Citizen voting uses the React Native app. This portal does not replace
           citizen auth or mobile voting flows.
         </p>
+
+        <footer className="mt-16 border-t pt-8 text-sm text-muted-foreground">
+          <nav className="flex flex-wrap gap-x-6 gap-y-2" aria-label="Legal">
+            <Link
+              href={routes.legal.privacy}
+              className="hover:text-foreground hover:underline"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              href={routes.legal.terms}
+              className="hover:text-foreground hover:underline"
+            >
+              Terms &amp; Conditions
+            </Link>
+            <Link
+              href={routes.legal.contact}
+              className="hover:text-foreground hover:underline"
+            >
+              Contact &amp; Support
+            </Link>
+          </nav>
+        </footer>
       </main>
     </div>
   );
