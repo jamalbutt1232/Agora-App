@@ -77,3 +77,8 @@ export async function registerPushNotificationsAfterLogin(options?: {
 export function resetPushRegistrationForTests(): void {
   registrationAttempted = false;
 }
+
+/** Reset push registration gate after logout so the next user can register. */
+export function resetPushRegistration(): void {
+  registrationAttempted = false;
+}

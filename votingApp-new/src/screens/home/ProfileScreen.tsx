@@ -21,11 +21,11 @@ import { usePoliticianApplicant } from "../../hooks/usePoliticianApplicant";
 import type { HomeStackParamList } from "../../navigation/types";
 import { useAuthStore } from "../../store/authStore";
 import { deleteAccount, exportAndSharePoliticianPdf, PoliticianExportError } from "../../services/privacyService";
-import { clearPoliticianRequestCache } from "../../services/politicianRequestStorage";
-import { clearAllCitizenSessions } from "../../services/storageService";
+import { logoutCitizen } from "../../services/logoutService";
 import { resolveNetworkAlertMessage } from "../../utils/errorHandler";
 import { translatePremiumStatus } from "../../utils/i18nLabels";
 import { appAlert } from "../../utils/appAlert";
+import { useQueryClient } from "@tanstack/react-query";
 
 const HEADER_BTN: ViewStyle = {
   width: 40,
@@ -80,8 +80,8 @@ export function ProfileScreen() {
   const { t } = useTranslation();
   const navigation = useNavigation<Nav>();
   const { width: screenWidth } = useWindowDimensions();
+  const queryClient = useQueryClient();
   const session = useAuthStore((s) => s.session);
-  const setSession = useAuthStore((s) => s.setSession);
   const { isVerifiedPolitician } = usePoliticianApplicant();
   const [deleteModalVisible, setDeleteModalVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -119,12 +119,7 @@ export function ProfileScreen() {
     setDeleting(true);
     try {
       await deleteAccount(password);
-      const userId = session?.userId;
-      if (userId) {
-        await clearPoliticianRequestCache(userId);
-      }
-      await clearAllCitizenSessions();
-      setSession(null);
+      await logoutCitizen({ clearRemembered: true, queryClient });
       setDeleteModalVisible(false);
       appAlert(t("common.success"), t("profile.deleteSuccess"));
     } catch (e) {

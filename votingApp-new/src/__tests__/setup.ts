@@ -23,9 +23,12 @@ vi.mock("@react-native-google-signin/google-signin", () => ({
   GoogleSignin: {
     configure: vi.fn(),
     signIn: vi.fn(),
+    signOut: vi.fn(async () => undefined),
+    hasPreviousSignIn: vi.fn(() => false),
     hasPlayServices: vi.fn(async () => true),
   },
-  isSuccessResponse: (response: { type?: string }) => response?.type === "success",
+  isSuccessResponse: (response: { data?: { idToken?: string }; type?: string }) =>
+    Boolean(response?.data?.idToken) || response?.type === "success",
 }));
 
 /** Minimal React Native mock for Vitest (node environment). */

@@ -13,10 +13,9 @@ import {
   APP_SURFACE_LAVENDER,
 } from "../constants/appTheme";
 import { usePoliticianApplicant } from "../hooks/usePoliticianApplicant";
-import { clearPoliticianRequestCache } from "../services/politicianRequestStorage";
-import { clearCitizenSession } from "../services/storageService";
-import { useAuthStore } from "../store/authStore";
+import { logoutCitizen } from "../services/logoutService";
 import type { HomeStackParamList } from "./types";
+import { useQueryClient } from "@tanstack/react-query";
 
 const LOGO_ICON = require("../assets/logos/logo-icon.png");
 const DRAWER_MAX_WIDTH = 360;
@@ -100,18 +99,15 @@ export function HomeDrawer({ visible, onClose }: Props) {
   const navigation = useNavigation<HomeNav>();
   const insets = useSafeAreaInsets();
   const { isVerifiedPolitician } = usePoliticianApplicant();
+  const queryClient = useQueryClient();
 
   const menuRows: DrawerRow[] = isVerifiedPolitician
     ? [{ key: "dashboard", icon: "dashboard", kind: "politician-dashboard" }, ...BASE_MENU_ROWS]
     : BASE_MENU_ROWS.filter((row) => row.key !== "premium");
 
   function onLogout() {
-    const userId = useAuthStore.getState().session?.userId;
-    if (userId) {
-      void clearPoliticianRequestCache(userId);
-    }
-    clearCitizenSession();
-    useAuthStore.getState().setSession(null);
+    onClose();
+    void logoutCitizen({ queryClient });
   }
 
   function onRowPress(row: DrawerRow) {

@@ -44,3 +44,6 @@ yarn-error.*
 /android
 
 android/local.properties
+
+*.jks
+*.keystore

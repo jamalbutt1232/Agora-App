@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "votingApp-rn",
+    "name": "Agora-votingApp",
     "slug": "votingApp-rn",
     "scheme": "votingapprn",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -22,6 +22,7 @@
       }
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -44,10 +45,7 @@
       "edgeToEdgeEnabled": true,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
-      "package": "com.agora.votingApp",
-      "permissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      "package": "com.agora.appVoting"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -61,13 +59,18 @@
           "photosPermission": "Allow access to your photo library to set a profile picture."
         }
       ],
-      "@react-native-google-signin/google-signin",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.620068965990-b6b67t05g7gcaps3uj1tm5me7unjukhn"
+        }
+      ],
       [
         "expo-build-properties",
         {
           "android": {
             "ndkVersion": "26.1.10909125",
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": false
           }
         }
       ],

@@ -39,6 +39,8 @@ type Props = {
   loading?: boolean;
   /** When false, city picker is disabled until user picks a province (sign-up). */
   provinceSelected?: boolean;
+  /** Optional empty-state label when no city is selected. */
+  placeholder?: string;
 };
 
 /** Searchable city picker (same UX as sign-up). */
@@ -50,6 +52,7 @@ export function ItalyCityPickerField({
   variant = "default",
   loading = false,
   provinceSelected = true,
+  placeholder,
 }: Props) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -160,7 +163,7 @@ export function ItalyCityPickerField({
               }}
               numberOfLines={1}
             >
-              {selectedLabel ?? t("signup.selectCity")}
+              {selectedLabel ?? placeholder ?? t("signup.selectCity")}
             </Text>
             <MaterialIcons name="arrow-drop-down" size={26} color={colors.primary} />
           </Pressable>
@@ -179,7 +182,7 @@ export function ItalyCityPickerField({
             }}
             numberOfLines={1}
           >
-            {selectedLabel ?? t("signup.selectCity")}
+            {selectedLabel ?? placeholder ?? t("signup.selectCity")}
           </Text>
         </Pressable>
       )}
