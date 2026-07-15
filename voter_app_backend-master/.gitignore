@@ -9,3 +9,4 @@ __pycache__/
 docs
 requirements-deploy.txt
 requirements-local.txt
+reports/

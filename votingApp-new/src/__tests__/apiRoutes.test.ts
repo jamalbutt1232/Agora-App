@@ -5,6 +5,8 @@ describe("apiRoutes", () => {
   it("auth paths match Flask backend", () => {
     expect(apiRoutes.auth.login).toBe("/auth/login");
     expect(apiRoutes.auth.signup).toBe("/auth/signup");
+    expect(apiRoutes.auth.verify).toBe("/auth/verify");
+    expect(apiRoutes.auth.resendVerification).toBe("/auth/resendVerification");
     expect(apiRoutes.auth.google).toBe("/auth/google");
     expect(apiRoutes.auth.provinces).toBe("/auth/provinces");
   });

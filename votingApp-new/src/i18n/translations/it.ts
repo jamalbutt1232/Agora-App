@@ -75,6 +75,8 @@ export default {
     genderMale: "Maschio",
     genderFemale: "Femmina",
     genderSkip: "Preferisco non dire",
+    selectGender: "Seleziona genere",
+    fieldGenderRequired: "Seleziona il tuo genere",
     age: "Età",
     agePlaceholder: "18",
     province: "Provincia",
@@ -103,11 +105,16 @@ export default {
     cityInvalidBody: "Seleziona una città valida per la provincia scelta.",
     successTitle: "Successo!",
     successBody: "Utente registrato! Controlla l'email per il codice.",
+    emailSendFailedTitle: "Email di verifica",
+    emailSendFailedBody:
+      "Non siamo riusciti a inviare il codice di verifica in questo momento. Controlla l'indirizzo email e riprova.",
+    continueToVerify: "Inserisci codice",
     consentPrivacy: "Accetto l'Informativa sulla privacy",
     consentDataProcessing: "Acconsento al trattamento dei miei dati personali (GDPR)",
     consentTerms: "Accetto i Termini di servizio",
     consentNotifications: "Inviami notifiche push su consultazioni e rinnovo voti (facoltativo)",
-    consentRequired: "Privacy e consenso al trattamento dati sono obbligatori.",
+    consentRequired:
+      "Privacy, consenso al trattamento dati e Termini di servizio sono obbligatori.",
   },
   forgot: {
     title: "Resetta la password",
@@ -152,6 +159,9 @@ export default {
     verifiedBody: "Ora puoi effettuare il login.",
     missingEmail:
       "Email mancante. Torna indietro e riprova dalla registrazione o dal login.",
+    resend: "Reinvia codice",
+    resendCooldown: "Reinvia tra {{seconds}}s",
+    resendSuccess: "Un nuovo codice di verifica è stato inviato alla tua email.",
   },
   tabs: {
     home: "Home",
@@ -714,6 +724,8 @@ export default {
     submitAndPayCta: "Invia e paga",
     hideForm: "Nascondi modulo",
     formTitle: "Registrazione politico",
+    emailHint:
+      "Qualsiasi email valida è accettata (anche Gmail). Un indirizzo istituzionale aiuta la verifica, ma le email personali sono permesse — Agorà revisiona ogni richiesta manualmente.",
     addPhoto: "Aggiungi foto profilo",
     changePhoto: "Cambia foto profilo",
     photoHint: "Facoltativa. Visibile nell'elenco Politici dopo l'approvazione.",
@@ -847,7 +859,9 @@ export default {
       emailNotFound: "Impossibile trovare un utente con quell'email.",
       invalidPassword: "Password non valida",
       emailSendFailed:
-        "Invio email non riuscito. Controlla la configurazione del server o riprova.",
+        "Non siamo riusciti a inviare il codice di verifica in questo momento. Controlla l'indirizzo email e riprova.",
+      consentRequired:
+        "Privacy, consenso al trattamento dati e Termini di servizio sono obbligatori.",
       sqlFail: "Errore durante la registrazione sul database.",
       badPost: "Dati mancanti o non validi.",
       under18: "Devi avere almeno 18 anni per registrarti.",
@@ -860,11 +874,13 @@ export default {
     verify: {
       invalidCode: "Codice errato o scaduto. Controlla l'email e riprova.",
       sqlFail: "Verifica non riuscita. Riprova più tardi.",
+      alreadyVerified: "Questo account è già verificato. Puoi accedere.",
+      emailNotFound: "Nessun account trovato per questa email.",
     },
     passwordRequest: {
       emailNotFound: "Nessun account esiste con questa email.",
       emailSendFailed:
-        "Invio email non riuscito. Controlla la configurazione del server o riprova.",
+        "Non siamo riusciti a inviare il codice di verifica in questo momento. Controlla l'indirizzo email e riprova.",
       sqlFail: "Errore sul server durante la richiesta.",
       badPost: "Dati mancanti o non validi.",
       genericFailed: "Richiesta di ripristino non riuscita",

@@ -242,6 +242,17 @@ export type CitizenSignupInput = {
   notificationsConsent?: boolean;
 };
 
+export class CitizenSignupEmailSendError extends Error {
+  readonly code = "email_send_failed";
+  readonly canResend: boolean;
+
+  constructor(message: string, canResend = true) {
+    super(message);
+    this.name = "CitizenSignupEmailSendError";
+    this.canResend = canResend;
+  }
+}
+
 /**
  * Citizen signup — `POST` x-www-form-urlencoded:
  * `uName`, `cID`, `provinceID`, `email`, `pass`, optional `gender`,
@@ -252,7 +263,7 @@ export async function citizenSignup(input: CitizenSignupInput): Promise<void> {
   body.set("uName", input.uName.trim());
   body.set("cID", input.cID);
   body.set("provinceID", input.provinceID);
-  body.set("email", input.email.trim());
+  body.set("email", input.email.trim().toLowerCase());
   if (input.gender != null && input.gender !== "") {
     body.set("gender", input.gender);
   }
@@ -283,6 +294,16 @@ export async function citizenSignup(input: CitizenSignupInput): Promise<void> {
   if (data.error != null) {
     const errStr =
       typeof data.error === "string" ? data.error : JSON.stringify(data.error);
+    const code = typeof data.code === "string" ? data.code : "";
+    const canResend = data.canResend === true || code === "email_send_failed";
+    if (
+      canResend ||
+      code === "email_send_failed" ||
+      errStr.toLowerCase().includes("could not send verification email") ||
+      errStr.toLowerCase().includes("email send failed")
+    ) {
+      throw new CitizenSignupEmailSendError(errStr, true);
+    }
     if (data.exception != null) {
       const exStr =
         typeof data.exception === "string"
@@ -342,9 +363,51 @@ export async function citizenVerifyEmail(
     throw new Error(err.error ?? `Errore HTTP ${status}`);
   }
 
-  const rowsAffected = Number(data["rows affected"]);
-  if (!Number.isFinite(rowsAffected) || rowsAffected < 1) {
+  const rows = Number(
+    (data as { "rows affected"?: number })["rows affected"] ?? 0,
+  );
+  if (rows !== 1) {
     throw new Error("invalid_verification_code");
+  }
+}
+
+/**
+ * Resend signup verification code — `POST` x-www-form-urlencoded: `email`
+ */
+export async function citizenResendVerification(email: string): Promise<void> {
+  const body = new URLSearchParams();
+  body.set("email", email.trim());
+
+  const { data, status } = await apiClient.post<unknown>(
+    apiRoutes.auth.resendVerification,
+    body.toString(),
+    {
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      validateStatus: () => true,
+    },
+  );
+
+  if (!isRecord(data)) {
+    throw new Error("Risposta non valida dal server.");
+  }
+
+  if (data.error != null) {
+    const errStr =
+      typeof data.error === "string" ? data.error : JSON.stringify(data.error);
+    const code = typeof data.code === "string" ? data.code : "";
+    if (
+      code === "email_send_failed" ||
+      errStr.toLowerCase().includes("could not send verification email")
+    ) {
+      throw new CitizenSignupEmailSendError(errStr, true);
+    }
+    throw new Error(errStr);
+  }
+
+  if (status < 200 || status >= 300) {
+    throw new Error(
+      typeof data.error === "string" ? data.error : `Errore HTTP ${status}`,
+    );
   }
 }
 

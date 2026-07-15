@@ -41,8 +41,39 @@ api = Api(app)
 
 # All secrets and MySQL settings: logic/app_config.py → `.env` (see `.env.example`)
 apply_flask_config(app)
+try:
+    from logic.app_config import google_web_client_id, mask_google_client_id_for_log
+
+    logger.info(
+        "Google Sign-In audience configured: %s",
+        mask_google_client_id_for_log(google_web_client_id()),
+    )
+except RuntimeError:
+    logger.warning("GOOGLE_WEB_CLIENT_ID is not set — /auth/google will return 503")
+
+try:
+    from logic.email_delivery import is_production_mode, smtp_configured
+
+    if is_production_mode() and not smtp_configured():
+        logger.error(
+            "FLASK_ENV=production but MAIL_USERNAME/MAIL_PASSWORD are unset — "
+            "/auth/signup email delivery will fail"
+        )
+    elif not smtp_configured():
+        logger.warning(
+            "SMTP not configured — set EMAIL_DEV_FALLBACK=true for console codes, "
+            "or configure MAIL_USERNAME/MAIL_PASSWORD for real SMTP"
+        )
+except Exception:
+    pass
 register_error_middleware(app, api)
 mail = Mail(app)
+try:
+    from logic.email_delivery import log_mail_config_snapshot
+
+    log_mail_config_snapshot(app, reason="startup_after_Mail_init")
+except Exception:
+    logger.exception("Failed to log mail configuration snapshot at startup")
 
 app.register_blueprint(userAuthBp)
 app.register_blueprint(adminCoreBp)

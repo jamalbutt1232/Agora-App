@@ -47,7 +47,7 @@ export function AvatarImage({
       {showImage ? (
         <Image
           source={{ uri: trimmedUri }}
-          style={[{ width: size, height: size }, imageStyle]}
+          style={[{ width: size, height: size}, imageStyle]}
           resizeMode="cover"
           onError={() => setFailed(true)}
           accessibilityIgnoresInvertColors

@@ -4,6 +4,7 @@ export const apiRoutes = {
     login: "/auth/login",
     signup: "/auth/signup",
     verify: "/auth/verify",
+    resendVerification: "/auth/resendVerification",
     requestReset: "/auth/requestReset",
     resetPassword: "/auth/resetPassword",
     /** Public: `province` table (no JWT). */

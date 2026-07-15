@@ -25,7 +25,9 @@ export type PoliticianFormErrors = Partial<
 >;
 
 function isEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  const em = value.trim().toLowerCase();
+  if (!em || em.length > 254) return false;
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em);
 }
 
 export function validatePoliticianSignup(
@@ -35,6 +37,7 @@ export function validatePoliticianSignup(
   if (!input.fullName.trim() || input.fullName.trim().length < 2) {
     errors.fullName = "required";
   }
+  // Any valid email format — personal providers (Gmail, Outlook, etc.) are allowed.
   if (!isEmail(input.email)) {
     errors.email = "invalid";
   }

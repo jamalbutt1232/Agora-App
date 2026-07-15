@@ -52,7 +52,9 @@ def setup_swagger(app):
                     "tags": ["Auth"],
                     "summary": "Register new citizen user",
                     "description": (
-                        "Registers a new user, hashes the password, stores a verification code, "
+                        "Registers a new citizen user with any valid email address "
+                        "(including personal providers such as Gmail, Outlook, Yahoo, iCloud). "
+                        "Hashes the password, stores a verification code, "
                         "and sends an email containing vCode. Requires GDPR consent fields. "
                         "In development, set EMAIL_DEV_FALLBACK=true or leave SMTP unset to "
                         "print the verification code in the server console instead of sending mail."
@@ -96,7 +98,13 @@ def setup_swagger(app):
                         "200": {"description": "Signup success; verification code generated and email sent"},
                         "400": {"description": "Invalid or missing form variables"},
                         "409": {"description": "Email already exists"},
-                        "500": {"description": "Signup failed or email sending failed"},
+                        "503": {
+                            "description": (
+                                "Account created (unverified) but email delivery failed. "
+                                "Response includes code=email_send_failed and canResend=true."
+                            )
+                        },
+                        "500": {"description": "Signup failed"},
                     },
                 }
             },
@@ -115,6 +123,27 @@ def setup_swagger(app):
                         "400": {"description": "Invalid or missing form variables"},
                         "401": {"description": "Invalid verification code"},
                         "500": {"description": "Verification failed"},
+                    },
+                }
+            },
+            "/auth/resendVerification": {
+                "post": {
+                    "tags": ["Auth"],
+                    "summary": "Resend signup verification code",
+                    "description": (
+                        "Regenerates vCode for an unverified account and emails it. "
+                        "In development, EMAIL_DEV_FALLBACK may print the code to the server console."
+                    ),
+                    "consumes": ["application/x-www-form-urlencoded"],
+                    "parameters": [
+                        form_param("email", "string", True, "User email"),
+                    ],
+                    "responses": {
+                        "200": {"description": "Verification code resent"},
+                        "400": {"description": "Invalid or missing form variables"},
+                        "404": {"description": "Email not found"},
+                        "409": {"description": "Account already verified"},
+                        "503": {"description": "Email delivery failed; canResend remains true"},
                     },
                 }
             },

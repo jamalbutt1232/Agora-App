@@ -107,7 +107,7 @@ describe("authService", () => {
   });
 
   it("citizenSignup sends correct form payload", async () => {
-    postMock.mockResolvedValue({ status: 200, data: {} });
+    postMock.mockResolvedValue({ status: 200, data: { "rows affected": 1 } });
     await citizenSignup({
       uName: "Mario Rossi",
       dob: "2000-01-15",
@@ -115,19 +115,60 @@ describe("authService", () => {
       cID: "10",
       provinceID: "1",
       gender: "m",
-      email: "mario@example.com",
+      email: "Mario@Gmail.com",
       password: "Secret123!",
+      privacyAccepted: true,
+      dataProcessingConsent: true,
+      termsAccepted: true,
+      notificationsConsent: false,
     });
     const [, body] = postMock.mock.calls[0]!;
     const params = new URLSearchParams(String(body));
     expect(params.get("uName")).toBe("Mario Rossi");
-    expect(params.get("email")).toBe("mario@example.com");
+    expect(params.get("email")).toBe("mario@gmail.com");
     expect(params.get("pass")).toBe("Secret123!");
     expect(params.get("cID")).toBe("10");
     expect(params.get("provinceID")).toBe("1");
     expect(params.get("age")).toBe("25");
     expect(params.get("dob")).toBe("2000-01-15");
     expect(params.get("gender")).toBe("m");
+    expect(params.get("privacyAccepted")).toBe("1");
+    expect(params.get("dataProcessingConsent")).toBe("1");
+  });
+
+  it("citizenSignup throws CitizenSignupEmailSendError when email delivery fails", async () => {
+    const { CitizenSignupEmailSendError } = await import("../services/authService");
+    postMock.mockResolvedValue({
+      status: 503,
+      data: {
+        error: "Could not send verification email. Please try again later.",
+        code: "email_send_failed",
+        canResend: true,
+      },
+    });
+    await expect(
+      citizenSignup({
+        uName: "Mario Rossi",
+        dob: "2000-01-15",
+        age: "25",
+        cID: "10",
+        provinceID: "1",
+        email: "mario@example.com",
+        password: "Secret123!",
+        privacyAccepted: true,
+        dataProcessingConsent: true,
+        termsAccepted: true,
+      }),
+    ).rejects.toBeInstanceOf(CitizenSignupEmailSendError);
+  });
+
+  it("citizenResendVerification posts email", async () => {
+    const { citizenResendVerification } = await import("../services/authService");
+    postMock.mockResolvedValue({ status: 200, data: { ok: true } });
+    await citizenResendVerification("mario@example.com");
+    const [path, body] = postMock.mock.calls[0]!;
+    expect(path).toContain("resendVerification");
+    expect(String(body)).toContain("email=mario%40example.com");
   });
 
   it("citizenRequestPasswordReset sends email", async () => {

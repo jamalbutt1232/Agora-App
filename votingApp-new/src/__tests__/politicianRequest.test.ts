@@ -34,6 +34,18 @@ describe("validatePoliticianSignup", () => {
     expect(errors.password).toBe("min");
   });
 
+  it("accepts personal email providers", () => {
+    for (const email of [
+      "politician.name@gmail.com",
+      "candidate@outlook.com",
+      "official@yahoo.com",
+      "representative@icloud.com",
+    ]) {
+      const errors = validatePoliticianSignup({ ...valid, email });
+      expect(errors.email).toBeUndefined();
+    }
+  });
+
   it("rejects invalid email", () => {
     const errors = validatePoliticianSignup({ ...valid, email: "not-email" });
     expect(errors.email).toBe("invalid");

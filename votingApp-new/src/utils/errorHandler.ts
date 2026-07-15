@@ -42,7 +42,7 @@ export function isUserNotVerifiedError(_raw: string): boolean {
 /** Maps backend / MySQL / Flask messages (localized). */
 export function mapCitizenSignupError(raw: string): string {
   const s = raw.toLowerCase();
-  if (s.includes("duplicate entry") || s.includes("(1062")) {
+  if (s.includes("email already registered") || s.includes("duplicate entry") || s.includes("(1062")) {
     return i18n.t("errors.signup.duplicateEmail");
   }
   if (
@@ -67,13 +67,20 @@ export function mapCitizenSignupError(raw: string): string {
   if (s.includes("weak_password")) {
     return i18n.t("errors.signup.weakPassword");
   }
-  if (s.includes("email_not_found")) {
+  if (s.includes("email_not_found") || s.includes("email not found")) {
     return i18n.t("errors.signup.emailNotFound");
   }
   if (s.includes("invalid_password")) {
     return i18n.t("errors.signup.invalidPassword");
   }
-  if (s.includes("email send failed") || s.includes("could not send verification email")) {
+  if (s.includes("consent required")) {
+    return i18n.t("errors.signup.consentRequired");
+  }
+  if (
+    s.includes("email_send_failed") ||
+    s.includes("email send failed") ||
+    s.includes("could not send verification email")
+  ) {
     return i18n.t("errors.signup.emailSendFailed");
   }
   if (s.includes("sql query fail")) {
@@ -116,6 +123,18 @@ export function mapCitizenVerifyError(raw: string): string {
   const s = raw.toLowerCase();
   if (s.includes("invalid_verification_code")) {
     return i18n.t("errors.verify.invalidCode");
+  }
+  if (s.includes("already verified")) {
+    return i18n.t("errors.verify.alreadyVerified");
+  }
+  if (s.includes("email not found") || s.includes("email_not_found")) {
+    return i18n.t("errors.verify.emailNotFound");
+  }
+  if (
+    s.includes("email_send_failed") ||
+    s.includes("could not send verification email")
+  ) {
+    return i18n.t("errors.signup.emailSendFailed");
   }
   if (s.includes("sql query fail")) {
     return i18n.t("errors.verify.sqlFail");

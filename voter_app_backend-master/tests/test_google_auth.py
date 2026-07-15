@@ -66,3 +66,11 @@ def test_verify_google_id_token_success(mock_verify):
     assert out["email"] == "user@example.com"
     assert out["email_verified"] is True
     mock_verify.assert_called_once()
+
+
+@patch("logic.google_auth.id_token.verify_oauth2_token")
+def test_verify_google_id_token_wrong_audience(mock_verify):
+    mock_verify.side_effect = ValueError("Token has wrong audience")
+    with pytest.raises(GoogleTokenError) as exc:
+        verify_google_id_token("wrong-audience-token")
+    assert exc.value.status_code == 401

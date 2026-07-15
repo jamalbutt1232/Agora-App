@@ -1,6 +1,6 @@
 import logging
 
-from flask import Flask, request, jsonify, Response, json, Blueprint
+from flask import Flask, request, jsonify, Response, json, Blueprint, current_app, has_app_context
 from flask_restful import Api, Resource
 from flask_bcrypt import Bcrypt
 from logic.db import DB
@@ -54,6 +54,42 @@ def _env_bool(name: str, default: str = "false") -> bool:
 bcrypt = Bcrypt(app)
 
 mail = Mail(app)
+
+
+def _active_mail_and_app():
+    """Prefer the request-bound Flask-Mail instance from main.app when available."""
+    if has_app_context():
+        bound_app = current_app._get_current_object()
+        ext = bound_app.extensions.get("mail")
+        if ext is not None:
+            # Return Flask-Mail state + the request app (credentials sync on send).
+            return ext, bound_app
+    return mail, app
+
+
+def _email_send_failed_response(send_err: str | None):
+    return {
+        "error": send_err or "Could not send verification email. Please try again later.",
+        "code": "email_send_failed",
+        "canResend": True,
+    }, 503
+
+
+def _is_duplicate_email_error(exc: BaseException) -> bool:
+    msg = str(exc).lower()
+    return "1062" in msg or "duplicate" in msg
+
+
+def _send_signup_verification(email: str, v_code: int):
+    active_mail, active_app = _active_mail_and_app()
+    return deliver_verification_email(
+        active_mail,
+        active_app,
+        to=email,
+        subject="Verification code for AGORA",
+        code=v_code,
+        context="signup",
+    )
 
 
 def _skip_smtp_email() -> bool:
@@ -200,26 +236,89 @@ class signUp(Resource):
             )
             conn.commit()
         except Exception as e:
+            if _is_duplicate_email_error(e):
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                try:
+                    cursor.execute(
+                        """
+                        SELECT userID, verified FROM users
+                        WHERE LOWER(TRIM(email)) = %(email)s
+                        LIMIT 1
+                        """,
+                        {"email": email},
+                    )
+                    existing = cursor.fetchone()
+                except Exception as lookup_err:
+                    conn.close()
+                    log_handler_error(lookup_err)
+                    return {"error": "SQL query fail"}, 500
+
+                if existing and int(existing.get("verified") or 0) == 1:
+                    conn.close()
+                    return {"error": "email already registered"}, 409
+
+                if existing:
+                    # Unverified account: refresh password/profile + code, then resend.
+                    try:
+                        cursor.execute(
+                            """
+                            UPDATE users SET
+                                Uname = %(uName)s,
+                                gender = %(gender)s,
+                                cityID = %(cityID)s,
+                                provinceID = %(provinceID)s,
+                                age = %(age)s,
+                                passwordHash = %(passwordHash)s,
+                                vCode = %(vCode)s,
+                                privacyAccepted = %(privacyAccepted)s,
+                                dataProcessingConsent = %(dataProcessingConsent)s,
+                                termsAccepted = %(termsAccepted)s,
+                                notificationsConsent = %(notificationsConsent)s,
+                                consentAt = NOW()
+                            WHERE userID = %(userID)s AND verified = 0
+                            """,
+                            {
+                                "userID": existing["userID"],
+                                "uName": uName,
+                                "gender": gender_db,
+                                "cityID": c_id_int,
+                                "provinceID": province_id,
+                                "age": age_int,
+                                "passwordHash": pw_str,
+                                "vCode": vCode,
+                                "privacyAccepted": consent["privacyAccepted"],
+                                "dataProcessingConsent": consent["dataProcessingConsent"],
+                                "termsAccepted": consent["termsAccepted"],
+                                "notificationsConsent": consent["notificationsConsent"],
+                            },
+                        )
+                        conn.commit()
+                    except Exception as upd_err:
+                        conn.close()
+                        log_handler_error(upd_err)
+                        return {"error": "SQL query fail"}, 500
+
+                    sent_ok, send_err = _send_signup_verification(email, vCode)
+                    conn.close()
+                    if not sent_ok:
+                        return _email_send_failed_response(send_err)
+                    return {"rows affected": 1, "resumedUnverified": True}, 200
+
+                conn.close()
+                return {"error": "email already registered"}, 409
+
             conn.close()
             log_handler_error(e)
             return {"error": "SQL query fail"}, 500
 
-        sent_ok, send_err = deliver_verification_email(
-            mail,
-            app,
-            to=email,
-            subject="Verification code for AGORA",
-            code=vCode,
-            context="signup",
-        )
+        sent_ok, send_err = _send_signup_verification(email, vCode)
         if not sent_ok:
-            try:
-                cursor.execute("DELETE FROM users WHERE email = %s", (email,))
-                conn.commit()
-            except Exception:
-                pass
+            # Keep the unverified account so the client can open Verify + Resend.
             conn.close()
-            return {"error": send_err or "Could not send verification email. Please try again later."}, 500
+            return _email_send_failed_response(send_err)
 
         conn.close()
         return {"rows affected": cursor.rowcount}, 200
@@ -248,13 +347,66 @@ class verify(Resource):
 
         try:
             cursor.execute(query, {'email':email , 'vCode':vCode})
+            conn.commit()
+            rowcount = cursor.rowcount
             conn.close()
         except Exception as e:
             conn.close()
             log_handler_error(e)
             return {'error': 'SQL query fail'}, 500
 
-        return {'rows affected': cursor.rowcount}, 200
+        return {'rows affected': rowcount}, 200
+
+
+class resendVerification(Resource):
+    """Regenerate and email a verification code for an unverified account."""
+
+    def post(self):
+        try:
+            email = normalize_email(merged_payload().get("email"))
+        except Exception as e:
+            log_handler_error(e)
+            return {"error": "incorrect post variables"}, 400
+        if not email:
+            return {"error": "empty post variables"}, 400
+
+        v_code = None
+        conn = DB.connection.get_connection()
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute(
+                """
+                SELECT userID, verified FROM users
+                WHERE LOWER(TRIM(email)) = %(email)s
+                LIMIT 1
+                """,
+                {"email": email},
+            )
+            row = cursor.fetchone()
+            if not row:
+                return {"error": "email not found"}, 404
+            if int(row.get("verified") or 0) == 1:
+                return {"error": "already verified"}, 409
+
+            v_code = randint(100000, 999999)
+            cursor.execute(
+                "UPDATE users SET vCode = %(vCode)s WHERE userID = %(userID)s",
+                {"vCode": v_code, "userID": row["userID"]},
+            )
+            conn.commit()
+        except Exception as e:
+            log_handler_error(e)
+            return {"error": "SQL query fail"}, 500
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+        sent_ok, send_err = _send_signup_verification(email, v_code)
+        if not sent_ok:
+            return _email_send_failed_response(send_err)
+        return {"ok": True}, 200
 
 
 class login(Resource):
@@ -389,9 +541,10 @@ class requestReset(Resource):
         finally:
             conn.close()
 
+        active_mail, active_app = _active_mail_and_app()
         sent_ok, send_err = deliver_verification_email(
-            mail,
-            app,
+            active_mail,
+            active_app,
             to=email,
             subject="Reset code for AGORA",
             code=v_code,
@@ -659,6 +812,7 @@ class completeGoogleProfile(Resource):
 api.add_resource(signUp, '/auth/signup')
 api.add_resource(login, '/auth/login')
 api.add_resource(verify, '/auth/verify')
+api.add_resource(resendVerification, '/auth/resendVerification')
 api.add_resource(requestReset, '/auth/requestReset')
 api.add_resource(resetPassword, '/auth/resetPassword')
 api.add_resource(googleAuth, '/auth/google')

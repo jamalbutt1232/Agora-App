@@ -4,6 +4,7 @@ import {
   citizenLogin,
   citizenSignup,
   citizenVerifyEmail,
+  citizenResendVerification,
   citizenRequestPasswordReset,
   citizenResetPassword,
   citizenCompleteGoogleProfile,
@@ -61,6 +62,13 @@ export function useCitizenVerifyEmail() {
     gcTime: 0,
     mutationFn: (input: { email: string; vCode: string }) =>
       citizenVerifyEmail(input.email, input.vCode),
+  });
+}
+
+export function useCitizenResendVerification() {
+  return useMutation({
+    gcTime: 0,
+    mutationFn: (email: string) => citizenResendVerification(email),
   });
 }
 

@@ -74,6 +74,8 @@ export default {
     genderMale: "Male",
     genderFemale: "Female",
     genderSkip: "Prefer not to say",
+    selectGender: "Select gender",
+    fieldGenderRequired: "Please select your gender",
     age: "Age",
     agePlaceholder: "18",
     province: "Province",
@@ -101,11 +103,16 @@ export default {
     cityInvalidBody: "Pick a valid city for the selected province.",
     successTitle: "Success!",
     successBody: "Account created! Check your email for the code.",
+    emailSendFailedTitle: "Verification email",
+    emailSendFailedBody:
+      "We couldn’t send the verification code right now. Please check your email address and try again.",
+    continueToVerify: "Enter code",
     consentPrivacy: "I accept the Privacy Policy",
     consentDataProcessing: "I consent to processing of my personal data (GDPR)",
     consentTerms: "I accept the Terms of Service",
     consentNotifications: "Send me push notifications about consultations and vote renewals (optional)",
-    consentRequired: "Privacy and data processing consent are required to register.",
+    consentRequired:
+      "Privacy Policy, data processing, and Terms of Service consent are required to register.",
   },
   forgot: {
     title: "Reset password",
@@ -148,6 +155,9 @@ export default {
     verifiedBody: "You can log in now.",
     missingEmail:
       "Missing email. Go back and try again from sign-up or login.",
+    resend: "Resend code",
+    resendCooldown: "Resend in {{seconds}}s",
+    resendSuccess: "A new verification code was sent to your email.",
   },
   tabs: {
     home: "Home",
@@ -708,6 +718,8 @@ export default {
     submitAndPayCta: "Submit & pay",
     hideForm: "Hide form",
     formTitle: "Politician registration",
+    emailHint:
+      "Any valid email is accepted (including Gmail). An institutional address is helpful for verification, but personal emails are allowed — Agorà reviews every application manually.",
     addPhoto: "Add profile photo",
     changePhoto: "Change profile photo",
     photoHint: "Optional. Shown on the Politicians list after admin approval.",
@@ -840,7 +852,9 @@ export default {
       emailNotFound: "No user found with that email.",
       invalidPassword: "Invalid password",
       emailSendFailed:
-        "Could not send email. Check server configuration or try again.",
+        "We couldn’t send the verification code right now. Please check your email address and try again.",
+      consentRequired:
+        "Privacy Policy, data processing, and Terms of Service consent are required.",
       sqlFail: "Registration failed on the database.",
       badPost: "Missing or invalid data.",
       under18: "You must be at least 18 years old to register.",
@@ -853,11 +867,13 @@ export default {
     verify: {
       invalidCode: "Wrong or expired code. Check your email and try again.",
       sqlFail: "Verification failed. Please try again later.",
+      alreadyVerified: "This account is already verified. You can log in.",
+      emailNotFound: "No account found for that email.",
     },
     passwordRequest: {
       emailNotFound: "No account exists with this email.",
       emailSendFailed:
-        "Could not send email. Check server configuration or try again.",
+        "We couldn’t send the verification code right now. Please check your email address and try again.",
       sqlFail: "Server error while processing the request.",
       badPost: "Missing or invalid data.",
       genericFailed: "Password reset request failed",

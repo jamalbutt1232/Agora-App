@@ -7,6 +7,7 @@ EXPECTED_PATHS = {
     "/auth/login",
     "/auth/signup",
     "/auth/verify",
+    "/auth/resendVerification",
     "/auth/requestReset",
     "/auth/resetPassword",
     "/auth/provinces",

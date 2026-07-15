@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from pathlib import Path
 from typing import Any
 
 import boto3
@@ -304,4 +305,53 @@ def create_presigned_image_upload(
         "uploadUrl": upload_url,
         "key": object_key,
         "publicUrl": public_url_for_key(object_key, api_base_override),
+    }
+
+
+def upload_local_image_file(
+    file_path: str | Path,
+    *,
+    folder: str = "politicians",
+    api_base_override: str | None = None,
+) -> dict[str, str]:
+    """
+    Server-side image upload for migrations/import scripts.
+
+    Uploads bytes via R2 put_object and returns key + publicUrl
+    (API proxy URL when R2_PROFILE_URLS_VIA_API is enabled).
+    """
+    path = Path(file_path)
+    if not path.is_file():
+        raise R2UploadError(f"Image file not found: {path}", 400)
+
+    size = path.stat().st_size
+    validate_file_size(size)
+
+    ext = extension_from_file_name(path.name)
+    content_type = "image/jpeg" if ext == "jpg" else f"image/{ext}"
+
+    safe_folder = sanitize_folder(folder)
+    if not r2_configured():
+        raise R2UploadError("R2 uploads are not configured on the server", 503)
+
+    client = get_r2_client()
+    if client is None:
+        raise R2UploadError("R2 uploads are not configured on the server", 503)
+
+    object_key = build_object_key(safe_folder, ext)
+    try:
+        with path.open("rb") as fh:
+            client.put_object(
+                Bucket=r2_bucket_name(),
+                Key=object_key,
+                Body=fh,
+                ContentType=content_type,
+            )
+    except (BotoCoreError, ClientError) as exc:
+        raise R2UploadError("Could not upload image to R2", 500) from exc
+
+    return {
+        "key": object_key,
+        "publicUrl": public_url_for_key(object_key, api_base_override=api_base_override),
+        "contentType": content_type,
     }

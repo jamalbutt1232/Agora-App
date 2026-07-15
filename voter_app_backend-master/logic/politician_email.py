@@ -1,40 +1,41 @@
-"""Politician institutional email rules — configurable via `.env`."""
+"""Politician email validation and optional institutional-domain signals.
+
+Registration accepts any valid email (including Gmail and other personal providers).
+Identity is confirmed by Agora’s manual verification workflow, not by domain blocking.
+Institutional-domain helpers remain available as soft review signals only.
+"""
 from __future__ import annotations
 
-import os
 import re
 
-from logic.app_config import _env
+from logic.email_normalize import normalize_email
 
+# Soft signal only — never used to reject registration.
+_KNOWN_PERSONAL_EMAIL_DOMAINS = frozenset(
+    {
+        "gmail.com",
+        "googlemail.com",
+        "yahoo.com",
+        "hotmail.com",
+        "outlook.com",
+        "live.com",
+        "icloud.com",
+        "me.com",
+        "aol.com",
+        "proton.me",
+        "protonmail.com",
+    }
+)
 
-def _domain_set(env_key: str) -> frozenset[str]:
-    raw = os.environ.get(env_key, "").strip()
-    if not raw:
-        return frozenset()
-    return frozenset(d.strip().lower() for d in raw.split(",") if d.strip())
-
-
-def politician_blocked_email_domains() -> frozenset[str]:
-    default = "gmail.com,googlemail.com,yahoo.com,hotmail.com,outlook.com,icloud.com,aol.com,proton.me,protonmail.com"
-    raw = os.environ.get("POLITICIAN_BLOCKED_EMAIL_DOMAINS", default)
-    return frozenset(d.strip().lower() for d in raw.split(",") if d.strip())
-
-
-def politician_allowed_email_domains() -> frozenset[str]:
-    return _domain_set("POLITICIAN_ALLOWED_EMAIL_DOMAINS")
-
-
-def politician_require_institutional_email() -> bool:
-    return _env("POLITICIAN_REQUIRE_INSTITUTIONAL_EMAIL", "false").lower() in (
-        "1",
-        "true",
-        "yes",
-        "on",
-    )
+_EMAIL_FORMAT_RE = re.compile(
+    r"^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@"
+    r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?"
+    r"(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$"
+)
 
 
 def extract_email_domain(email: str) -> str:
-    match = re.match(r"^[^@\s]+@([^@\s]+)$", (email or "").strip().lower())
+    match = re.match(r"^[^@\s]+@([^@\s]+)$", normalize_email(email))
     if not match:
         return ""
     return match.group(1)
@@ -55,31 +56,43 @@ def _is_italian_municipal_domain(domain: str) -> bool:
     return "comune" in labels[1:-1]
 
 
+def is_known_personal_email_domain(email: str) -> bool:
+    """Soft signal for admins/UI — does not block signup."""
+    domain = extract_email_domain(email)
+    return bool(domain) and domain in _KNOWN_PERSONAL_EMAIL_DOMAINS
+
+
+def is_institutional_email_signal(email: str) -> bool:
+    """
+    Soft verification signal (gov / edu / Italian municipality patterns).
+    Not required for registration; Agora still reviews applications manually.
+    """
+    domain = extract_email_domain(email)
+    if not domain:
+        return False
+    if domain in _KNOWN_PERSONAL_EMAIL_DOMAINS:
+        return False
+    gov_like = (
+        domain.endswith(".gov.it")
+        or domain.endswith(".gov")
+        or ".gov." in domain
+    )
+    edu_like = domain.endswith(".edu") or domain.endswith(".edu.it")
+    return bool(gov_like or edu_like or _is_italian_municipal_domain(domain))
+
+
 def validate_politician_email(email: str) -> tuple[bool, str | None]:
-    """Return (ok, error_message)."""
-    trimmed = (email or "").strip().lower()
+    """
+    Validate politician registration email.
+
+    Accepts any well-formed address after trim + lowercase normalization.
+    Does not reject personal providers (Gmail, Outlook, Yahoo, iCloud, etc.).
+    """
+    trimmed = normalize_email(email)
     if not trimmed or "@" not in trimmed:
         return False, "invalid email"
-    domain = extract_email_domain(trimmed)
-    if not domain:
+    if len(trimmed) > 254 or not _EMAIL_FORMAT_RE.match(trimmed):
         return False, "invalid email"
-
-    allowed = politician_allowed_email_domains()
-    if allowed and domain not in allowed:
-        return False, "email domain is not on the allowed institutional list"
-
-    blocked = politician_blocked_email_domains()
-    if domain in blocked:
-        return False, "personal email domains are not permitted for politician registration"
-
-    if politician_require_institutional_email() and not allowed:
-        gov_like = (
-            domain.endswith(".gov.it")
-            or domain.endswith(".gov")
-            or ".gov." in domain
-        )
-        edu_like = domain.endswith(".edu") or domain.endswith(".edu.it")
-        if not (gov_like or edu_like or _is_italian_municipal_domain(domain)):
-            return False, "an institutional email address is required"
-
+    if not extract_email_domain(trimmed):
+        return False, "invalid email"
     return True, None

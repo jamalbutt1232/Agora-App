@@ -3,24 +3,26 @@ import { MaterialIcons } from "@expo/vector-icons";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RouteProp } from "@react-navigation/native";
 import { useNavigation, useRoute } from "@react-navigation/native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ActivityIndicator,
-  Image,
   Pressable,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
+import { Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AuthFieldShell } from "../../components/auth/AuthFieldShell";
 import { KeyboardAwareForm } from "../../components/common/KeyboardAwareForm";
 import { PrimaryCta } from "../../components/ui/PrimaryCta";
 import { colors } from "../../constants/colors";
-import { useCitizenVerifyEmail } from "../../hooks/useAuth";
+import {
+  useCitizenResendVerification,
+  useCitizenVerifyEmail,
+} from "../../hooks/useAuth";
 import type { AuthStackParamList } from "../../navigation/types";
 import {
   mapCitizenVerifyError,
@@ -30,6 +32,7 @@ import {
 const LOGO_ICON = require("../../assets/logos/logo-icon.png");
 const PRIMARY = colors.primary;
 const CANVAS = "#F5F2FA";
+const RESEND_COOLDOWN_SEC = 60;
 
 const BRAND_ORBS: {
   color: string;
@@ -55,7 +58,15 @@ export function VerifyCodeScreen() {
   const headerHeight = 180 + insets.top;
 
   const [code, setCode] = useState("");
+  const [cooldown, setCooldown] = useState(0);
   const verifyMutation = useCitizenVerifyEmail();
+  const resendMutation = useCitizenResendVerification();
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown((s) => s - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
 
   async function onSubmit() {
     if (!email) return;
@@ -73,6 +84,24 @@ export function VerifyCodeScreen() {
           onPress: () => navigation.navigate("Login"),
         },
       ]);
+    } catch (unknownErr) {
+      const networkMsg = resolveNetworkAlertMessage(unknownErr);
+      if (networkMsg) {
+        appAlert(t("common.connectionFailed"), networkMsg);
+        return;
+      }
+      const raw =
+        unknownErr instanceof Error ? unknownErr.message : String(unknownErr);
+      appAlert(t("common.errorTitle"), mapCitizenVerifyError(raw));
+    }
+  }
+
+  async function onResend() {
+    if (!email || cooldown > 0 || resendMutation.isPending) return;
+    try {
+      await resendMutation.mutateAsync(email);
+      setCooldown(RESEND_COOLDOWN_SEC);
+      appAlert(t("common.success"), t("verify.resendSuccess"));
     } catch (unknownErr) {
       const networkMsg = resolveNetworkAlertMessage(unknownErr);
       if (networkMsg) {
@@ -225,9 +254,28 @@ export function VerifyCodeScreen() {
             label={t("verify.submitBtn")}
             onPress={onSubmit}
             loading={verifyMutation.isPending}
-            disabled={verifyMutation.isPending}
+            disabled={verifyMutation.isPending || resendMutation.isPending}
             className="mt-3 h-[54px] w-full"
           />
+
+          <Pressable
+            onPress={() => void onResend()}
+            disabled={cooldown > 0 || resendMutation.isPending}
+            className="mt-4 items-center py-3 active:opacity-80"
+            accessibilityRole="button"
+            accessibilityLabel={t("verify.resend")}
+          >
+            <Text
+              className="text-[15px] font-medium"
+              style={{
+                color: cooldown > 0 ? "#9ca3af" : PRIMARY,
+              }}
+            >
+              {cooldown > 0
+                ? t("verify.resendCooldown", { seconds: cooldown })
+                : t("verify.resend")}
+            </Text>
+          </Pressable>
         </View>
     </KeyboardAwareForm>
   );

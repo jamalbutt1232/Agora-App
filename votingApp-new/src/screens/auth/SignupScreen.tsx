@@ -5,7 +5,6 @@ import { useNavigation } from "@react-navigation/native";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  ActivityIndicator,
   Image,
   Platform,
   Pressable,
@@ -29,19 +28,32 @@ import {
 import { ItalyCityPickerField } from "../../components/geo/ItalyCityPickerField";
 import {
   GoogleSignInButton,
-  mapGoogleSignInError } from "../../components/auth/GoogleSignInButton";
+  mapGoogleSignInError,
+} from "../../components/auth/GoogleSignInButton";
 import { useCitizenSignup, useGoogleSignIn } from "../../hooks/useAuth";
 import { authRoutes } from "../../constants/routes";
-import type { CitizenSignupInput } from "../../services/authService";
+import {
+  CitizenSignupEmailSendError,
+  type CitizenSignupInput,
+} from "../../services/authService";
 import type { AuthStackParamList } from "../../navigation/types";
 import {
   formatCitizenSignupAlertMessage,
   resolveNetworkAlertMessage,
 } from "../../utils/errorHandler";
-import { dobIsoFromClaimedAge, validateClaimedAge } from "../../utils/dobSignup";
+import { dobIsoFromClaimedAge } from "../../utils/dobSignup";
+import { normalizeSelectValue } from "../../utils/selectFieldUtils";
 import {
-  normalizeSelectValue,
-} from "../../utils/selectFieldUtils";
+  CITIZEN_GENDER_SKIP,
+  CITIZEN_GENDER_UNSET,
+  getCitizenSignupErrorCodes,
+  isCitizenSignupFormComplete,
+  normalizeCitizenEmail,
+  type CitizenSignupErrorCode,
+  type CitizenSignupFieldErrors,
+  type CitizenSignupFieldKey,
+  type CitizenSignupFormValues,
+} from "../../utils/citizenSignupValidation";
 
 /** Sign-up: province/city lists from `POST /auth/provinces` and `/auth/cities`. */
 const LOGO_ICON = require("../../assets/logos/logo-icon.png");
@@ -58,23 +70,14 @@ const BRAND_ORBS: {
   { color: PRIMARY, size: 56, style: { top: "18%", right: "-12%" } },
 ];
 
-const GENDER_NONE = "__none__";
-
-/** Flutter `signup_screen.dart` email validator. */
-const EMAIL_REGEX =
-  /^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9]+\.[a-zA-Z]+$/;
-
-/** Flutter password strength pattern. */
-const PASSWORD_STRONG_REGEX = /^(?=.*?[A-Z])(?=.*?[a-z])(?=.*?[0-9]).{8,}$/;
-
 type AuthNav = NativeStackNavigationProp<AuthStackParamList>;
 
-type FieldErrors = Partial<
-  Record<
-    "name" | "email" | "age" | "password" | "province" | "city" | "consent",
-    string | undefined
-  >
->;
+function signupErrorMessage(
+  t: (key: string) => string,
+  code: CitizenSignupErrorCode,
+): string {
+  return t(`signup.${code}`);
+}
 
 export function SignupScreen() {
   const { t } = useTranslation();
@@ -86,18 +89,20 @@ export function SignupScreen() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [gender, setGender] = useState<string>(GENDER_NONE);
+  const [gender, setGender] = useState<string>(CITIZEN_GENDER_UNSET);
   const [age, setAge] = useState("");
   const [provinceId, setProvinceId] = useState("");
   const [cityId, setCityId] = useState("");
   const [password, setPassword] = useState("");
-  /** When true, password is obscured (Flutter `obscureText: _passwordVisible`). */
   const [passwordObscured, setPasswordObscured] = useState(true);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [dataProcessingConsent, setDataProcessingConsent] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [notificationsConsent, setNotificationsConsent] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [fieldErrors, setFieldErrors] = useState<CitizenSignupFieldErrors>({});
+  const [touched, setTouched] = useState<
+    Partial<Record<CitizenSignupFieldKey, boolean>>
+  >({});
 
   const signupMutation = useCitizenSignup();
   const googleMutation = useGoogleSignIn();
@@ -105,14 +110,43 @@ export function SignupScreen() {
   const provincesQ = useProvincesQuery();
   const citiesQ = useCitiesForProvinceQuery(provinceId);
 
-  const cityOptions = citiesQ.data ?? [];
+  const formValues: CitizenSignupFormValues = useMemo(
+    () => ({
+      name,
+      email,
+      age,
+      password,
+      provinceId,
+      cityId,
+      gender,
+      privacyAccepted,
+      dataProcessingConsent,
+      termsAccepted,
+    }),
+    [
+      name,
+      email,
+      age,
+      password,
+      provinceId,
+      cityId,
+      gender,
+      privacyAccepted,
+      dataProcessingConsent,
+      termsAccepted,
+    ],
+  );
+
+  const formComplete = isCitizenSignupFormComplete(formValues);
+  const registerDisabled =
+    !formComplete || signupMutation.isPending || googleMutation.isPending;
 
   const genders = useMemo(
     () =>
       [
         { label: t("signup.genderMale"), value: "m" },
         { label: t("signup.genderFemale"), value: "f" },
-        { label: t("signup.genderSkip"), value: GENDER_NONE },
+        { label: t("signup.genderSkip"), value: CITIZEN_GENDER_SKIP },
       ] as const,
     [t],
   );
@@ -126,59 +160,55 @@ export function SignupScreen() {
     [provincesQ.data],
   );
 
-  function onProvinceChange(nextProvinceId: string) {
-    setProvinceId(normalizeSelectValue(nextProvinceId));
-    setCityId("");
-    if (fieldErrors.province) {
-      setFieldErrors((e) => ({ ...e, province: undefined }));
-    }
-    if (fieldErrors.city) {
-      setFieldErrors((e) => ({ ...e, city: undefined }));
+  function markTouched(key: CitizenSignupFieldKey) {
+    setTouched((prev) => ({ ...prev, [key]: true }));
+  }
+
+  function clearError(key: CitizenSignupFieldKey) {
+    if (fieldErrors[key]) {
+      setFieldErrors((e) => ({ ...e, [key]: undefined }));
     }
   }
 
+  function validateField(
+    key: CitizenSignupFieldKey,
+    values: CitizenSignupFormValues = formValues,
+  ) {
+    const codes = getCitizenSignupErrorCodes(values);
+    const code = codes[key];
+    setFieldErrors((prev) => ({
+      ...prev,
+      [key]: code ? signupErrorMessage(t, code) : undefined,
+    }));
+  }
+
   function runValidation(): boolean {
-    const next: FieldErrors = {};
-    if (!name.trim()) {
-      next.name = t("signup.fieldNameRequired");
-    }
-    const em = email.trim();
-    if (!em) {
-      next.email = t("signup.fieldEmailRequired");
-    } else if (!EMAIL_REGEX.test(em)) {
-      next.email = t("signup.fieldEmailInvalid");
-    }
-    const ageCode = validateClaimedAge(age);
-    if (ageCode) {
-      const ageKey =
-        ageCode === "required"
-          ? "signup.ageRequired"
-          : ageCode === "invalid"
-            ? "signup.ageInvalid"
-            : ageCode === "min"
-              ? "signup.ageMin"
-              : "signup.ageMax";
-      next.age = t(ageKey);
-    }
-    const pw = password;
-    if (!pw) {
-      next.password = t("signup.fieldPasswordRequired");
-    } else if (pw.length < 8) {
-      next.password = t("signup.fieldPasswordShort");
-    } else if (!PASSWORD_STRONG_REGEX.test(pw)) {
-      next.password = t("signup.fieldPasswordWeak");
-    }
-    if (!provinceId.trim()) {
-      next.province = t("signup.fieldProvinceRequired");
-    }
-    if (!cityId.trim()) {
-      next.city = t("signup.fieldCityRequired");
-    }
-    if (!privacyAccepted || !dataProcessingConsent || !termsAccepted) {
-      next.consent = t("signup.consentRequired");
-    }
+    const codes = getCitizenSignupErrorCodes(formValues);
+    const next: CitizenSignupFieldErrors = {};
+    (Object.keys(codes) as CitizenSignupFieldKey[]).forEach((key) => {
+      const code = codes[key];
+      if (code) next[key] = signupErrorMessage(t, code);
+    });
     setFieldErrors(next);
+    setTouched({
+      name: true,
+      email: true,
+      age: true,
+      password: true,
+      province: true,
+      city: true,
+      gender: true,
+      consent: true,
+    });
     return Object.keys(next).length === 0;
+  }
+
+  function onProvinceChange(nextProvinceId: string) {
+    setProvinceId(normalizeSelectValue(nextProvinceId));
+    setCityId("");
+    markTouched("province");
+    clearError("province");
+    clearError("city");
   }
 
   async function onGoogleSignIn() {
@@ -203,40 +233,59 @@ export function SignupScreen() {
     try {
       const ageNum = parseInt(age.trim(), 10);
       const dobIso = dobIsoFromClaimedAge(ageNum);
+      const normalizedEmail = normalizeCitizenEmail(email);
       const payload: CitizenSignupInput = {
         uName: name.trim(),
         dob: dobIso,
         age: String(ageNum),
         cID: cityId,
         provinceID: provinceId,
-        email: email.trim(),
+        email: normalizedEmail,
         password,
         privacyAccepted,
         dataProcessingConsent,
         termsAccepted,
         notificationsConsent,
       };
-      if (gender !== GENDER_NONE) {
+      if (gender !== CITIZEN_GENDER_SKIP && gender !== CITIZEN_GENDER_UNSET) {
         payload.gender = gender;
       }
       await signupMutation.mutateAsync(payload);
-      appAlert(t("signup.successTitle"), t("signup.successBody"), [
-        {
-          text: t("common.ok"),
-          onPress: () =>
-            navigation.replace("VerifyCode", { email: email.trim() }),
-        },
-      ]);
+      navigation.replace("VerifyCode", { email: normalizedEmail });
     } catch (unknownErr) {
       const networkMsg = resolveNetworkAlertMessage(unknownErr);
       if (networkMsg) {
         appAlert(t("common.connectionFailed"), networkMsg);
         return;
       }
+      if (
+        unknownErr instanceof CitizenSignupEmailSendError &&
+        unknownErr.canResend
+      ) {
+        appAlert(
+          t("signup.emailSendFailedTitle"),
+          t("signup.emailSendFailedBody"),
+          [
+            {
+              text: t("signup.continueToVerify"),
+              onPress: () =>
+                navigation.replace("VerifyCode", {
+                  email: normalizeCitizenEmail(email),
+                }),
+            },
+            { text: t("common.ok") },
+          ],
+        );
+        return;
+      }
       const raw =
         unknownErr instanceof Error ? unknownErr.message : String(unknownErr);
       appAlert(t("common.errorTitle"), formatCitizenSignupAlertMessage(raw));
     }
+  }
+
+  function requiredLabel(label: string) {
+    return `${label} *`;
   }
 
   return (
@@ -247,152 +296,179 @@ export function SignupScreen() {
       extraBottomPadding={88}
       stackHeaderOffset
     >
-        <View
-          pointerEvents="none"
-          className="absolute left-0 right-0 overflow-hidden rounded-b-[44px]"
+      <View
+        pointerEvents="none"
+        className="absolute left-0 right-0 overflow-hidden rounded-b-[44px]"
+        style={{
+          top: 0,
+          height: headerHeight,
+          backgroundColor: `${PRIMARY}16`,
+        }}
+      >
+        {BRAND_ORBS.map((orb, idx) => (
+          <View
+            key={idx}
+            style={{
+              position: "absolute",
+              width: orb.size,
+              height: orb.size,
+              borderRadius: orb.size / 2,
+              backgroundColor: orb.color,
+              opacity: 0.15,
+              ...orb.style,
+            }}
+          />
+        ))}
+      </View>
+
+      <View style={{ paddingTop: insets.top + 8 }} className="px-5">
+        <Pressable
+          onPress={() => navigation.goBack()}
+          className="mb-3 h-10 w-10 items-center justify-center rounded-full active:opacity-80"
           style={{
-            top: 0,
-            height: headerHeight,
-            backgroundColor: `${PRIMARY}16`,
+            backgroundColor: "rgba(255,255,255,0.9)",
+            borderWidth: 1,
+            borderColor: `${PRIMARY}18`,
           }}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.backA11y")}
         >
-          {BRAND_ORBS.map((orb, idx) => (
+          <MaterialIcons name="arrow-back" size={22} color={PRIMARY} />
+        </Pressable>
+
+        <View className="items-center pb-3">
+          <View
+            className="items-center justify-center"
+            style={{ width: logoSize + 28, height: logoSize + 28 }}
+          >
             <View
-              key={idx}
+              pointerEvents="none"
               style={{
                 position: "absolute",
-                width: orb.size,
-                height: orb.size,
-                borderRadius: orb.size / 2,
-                backgroundColor: orb.color,
-                opacity: 0.15,
-                ...orb.style,
+                width: logoSize + 24,
+                height: logoSize + 24,
+                borderRadius: (logoSize + 24) / 2,
+                borderWidth: 1,
+                borderColor: `${PRIMARY}16`,
               }}
             />
-          ))}
+            <Image
+              source={LOGO_ICON}
+              style={{
+                width: logoSize,
+                height: logoSize,
+                backgroundColor: "transparent",
+              }}
+              resizeMode="contain"
+              accessibilityLabel="AGORApp"
+            />
+          </View>
+          <Text
+            className="mt-2 text-center font-heading text-[24px]"
+            style={{ color: PRIMARY }}
+          >
+            {t("signup.title")}
+          </Text>
+          <View
+            className="mt-2 h-[3px] rounded-full"
+            style={{ width: 40, backgroundColor: PRIMARY, opacity: 0.35 }}
+          />
+          <Text
+            className="mt-3 px-2 text-center text-[15px] leading-[22px]"
+            style={{ color: "#5A5A5A" }}
+          >
+            {t("signup.instruction")}
+          </Text>
         </View>
 
-        <View style={{ paddingTop: insets.top + 8 }} className="px-5">
-          <Pressable
-            onPress={() => navigation.goBack()}
-            className="mb-3 h-10 w-10 items-center justify-center rounded-full active:opacity-80"
-            style={{
-              backgroundColor: "rgba(255,255,255,0.9)",
-              borderWidth: 1,
-              borderColor: `${PRIMARY}18`,
-            }}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel={t("common.backA11y")}
-          >
-            <MaterialIcons name="arrow-back" size={22} color={PRIMARY} />
-          </Pressable>
-
-          <View className="items-center pb-3">
-            <View
-              className="items-center justify-center"
-              style={{ width: logoSize + 28, height: logoSize + 28 }}
-            >
-              <View
-                pointerEvents="none"
-                style={{
-                  position: "absolute",
-                  width: logoSize + 24,
-                  height: logoSize + 24,
-                  borderRadius: (logoSize + 24) / 2,
-                  borderWidth: 1,
-                  borderColor: `${PRIMARY}16`,
-                }}
-              />
-              <Image
-                source={LOGO_ICON}
-                style={{
-                  width: logoSize,
-                  height: logoSize,
-                  backgroundColor: "transparent",
-                }}
-                resizeMode="contain"
-                accessibilityLabel="AGORApp"
-              />
-            </View>
-            <Text
-              className="mt-2 text-center font-heading text-[24px]"
-              style={{ color: PRIMARY }}
-            >
-              {t("signup.title")}
-            </Text>
-            <View
-              className="mt-2 h-[3px] rounded-full"
-              style={{ width: 40, backgroundColor: PRIMARY, opacity: 0.35 }}
-            />
-            <Text
-              className="mt-3 px-2 text-center text-[15px] leading-[22px]"
-              style={{ color: "#5A5A5A" }}
-            >
-              {t("signup.instruction")}
-            </Text>
-          </View>
-
-          <View className="gap-0.5">
+        <View className="gap-0.5">
           <View className="py-1.5">
-            <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">{t("signup.fullName")}</Text>
+            <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">
+              {requiredLabel(t("signup.fullName"))}
+            </Text>
             <AuthFieldShell hasError={Boolean(fieldErrors.name)}>
               <TextInput
                 value={name}
                 onChangeText={(text) => {
                   setName(text);
-                  if (fieldErrors.name) {
-                    setFieldErrors((e) => ({ ...e, name: undefined }));
-                  }
+                  clearError("name");
+                }}
+                onBlur={() => {
+                  markTouched("name");
+                  validateField("name");
                 }}
                 className="px-4 py-3.5 text-base text-neutral-900"
                 placeholderTextColor="#9ca3af"
               />
             </AuthFieldShell>
-            {fieldErrors.name ? (
+            {touched.name && fieldErrors.name ? (
               <Text className="mt-1 text-sm text-red-600">{fieldErrors.name}</Text>
             ) : null}
           </View>
 
           <View className="py-1.5">
-            <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">{t("common.email")}</Text>
+            <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">
+              {requiredLabel(t("common.email"))}
+            </Text>
             <AuthFieldShell hasError={Boolean(fieldErrors.email)}>
               <TextInput
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
-                  if (fieldErrors.email) {
-                    setFieldErrors((e) => ({ ...e, email: undefined }));
-                  }
+                  clearError("email");
+                }}
+                onBlur={() => {
+                  const normalized = normalizeCitizenEmail(email);
+                  setEmail(normalized);
+                  markTouched("email");
+                  validateField("email", { ...formValues, email: normalized });
                 }}
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
+                textContentType="emailAddress"
                 className="px-4 py-3.5 text-base text-neutral-900"
                 placeholderTextColor="#9ca3af"
               />
             </AuthFieldShell>
-            {fieldErrors.email ? (
+            {touched.email && fieldErrors.email ? (
               <Text className="mt-1 text-sm text-red-600">{fieldErrors.email}</Text>
             ) : null}
           </View>
 
           <View className="py-1.5">
-            <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">{t("signup.gender")}</Text>
+            <Text
+              className={`mb-1.5 text-[14px] font-medium ${
+                fieldErrors.gender ? "text-red-600" : "text-neutral-500"
+              }`}
+            >
+              {requiredLabel(t("signup.gender"))}
+            </Text>
             <AuthSelectField
               options={genders}
               value={gender}
-              onChange={(v) => setGender(normalizeSelectValue(v))}
+              onChange={(v) => {
+                setGender(normalizeSelectValue(v));
+                markTouched("gender");
+                clearError("gender");
+              }}
+              placeholder={t("signup.selectGender")}
               modalTitle={t("signup.gender")}
               accessibilityLabel={t("signup.gender")}
             />
+            {touched.gender && fieldErrors.gender ? (
+              <Text className="mt-1 text-sm text-red-600">{fieldErrors.gender}</Text>
+            ) : null}
           </View>
 
           <View className="py-1.5">
             <Text
-              className={`mb-1.5 text-[14px] font-medium ${fieldErrors.age ? "text-red-600" : "text-neutral-500"}`}
+              className={`mb-1.5 text-[14px] font-medium ${
+                fieldErrors.age ? "text-red-600" : "text-neutral-500"
+              }`}
             >
-              {t("signup.age")}
+              {requiredLabel(t("signup.age"))}
             </Text>
             <AuthFieldShell hasError={Boolean(fieldErrors.age)}>
               <TextInput
@@ -400,9 +476,11 @@ export function SignupScreen() {
                 onChangeText={(text) => {
                   const digits = text.replace(/\D/g, "").slice(0, 3);
                   setAge(digits);
-                  if (fieldErrors.age) {
-                    setFieldErrors((e) => ({ ...e, age: undefined }));
-                  }
+                  clearError("age");
+                }}
+                onBlur={() => {
+                  markTouched("age");
+                  validateField("age");
                 }}
                 keyboardType="number-pad"
                 inputMode="numeric"
@@ -413,16 +491,18 @@ export function SignupScreen() {
                 accessibilityLabel={t("signup.age")}
               />
             </AuthFieldShell>
-            {fieldErrors.age ? (
+            {touched.age && fieldErrors.age ? (
               <Text className="mt-1 text-sm text-red-600">{fieldErrors.age}</Text>
             ) : null}
           </View>
 
           <View className="py-1.5">
             <Text
-              className={`mb-1.5 text-[14px] font-medium ${fieldErrors.province ? "text-red-600" : "text-neutral-500"}`}
+              className={`mb-1.5 text-[14px] font-medium ${
+                fieldErrors.province ? "text-red-600" : "text-neutral-500"
+              }`}
             >
-              {t("signup.province")}
+              {requiredLabel(t("signup.province"))}
             </Text>
             {provincesQ.isPending ? (
               <SkeletonField height={Platform.OS === "ios" ? 180 : 52} />
@@ -437,7 +517,7 @@ export function SignupScreen() {
                   onPress={() => void provincesQ.refetch()}
                   className="mt-3 self-start"
                 >
-                  <Text className="font-semibold" style={{ color: PRIMARY }}>
+                  <Text className="font-medium" style={{ color: PRIMARY }}>
                     {t("common.retry")}
                   </Text>
                 </Pressable>
@@ -450,42 +530,50 @@ export function SignupScreen() {
                 placeholder={t("signup.selectProvince")}
                 modalTitle={t("signup.province")}
                 accessibilityLabel={t("signup.province")}
-                disabled={provinceOptions.length === 0}
               />
             )}
-            {fieldErrors.province ? (
-              <Text className="mt-1 text-sm text-red-600">{fieldErrors.province}</Text>
+            {touched.province && fieldErrors.province ? (
+              <Text className="mt-1 text-sm text-red-600">
+                {fieldErrors.province}
+              </Text>
             ) : null}
           </View>
 
           <ItalyCityPickerField
-            label={t("signup.city")}
-            cityOptions={cityOptions}
+            label={requiredLabel(t("signup.city"))}
+            variant="auth"
+            cityOptions={citiesQ.data ?? []}
             cityId={cityId}
             onChangeCityId={(id) => {
               setCityId(normalizeSelectValue(id));
-              if (fieldErrors.city) {
-                setFieldErrors((e) => ({ ...e, city: undefined }));
-              }
+              markTouched("city");
+              clearError("city");
             }}
-            variant="auth"
-            provinceSelected={Boolean(provinceId.trim())}
-            loading={Boolean(provinceId && citiesQ.isFetching && !citiesQ.data?.length)}
+            loading={Boolean(provinceId) && citiesQ.isPending}
+            provinceSelected={Boolean(provinceId)}
+            placeholder={t("signup.selectCity")}
           />
-          {fieldErrors.city ? (
-            <Text className="-mt-1 mb-1 text-sm text-red-600">{fieldErrors.city}</Text>
+          {touched.city && fieldErrors.city ? (
+            <Text className="mt-1 text-sm text-red-600">{fieldErrors.city}</Text>
           ) : null}
 
           <View className="py-1.5">
-            <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">{t("common.password")}</Text>
-            <AuthFieldShell hasError={Boolean(fieldErrors.password)} row>
+            <Text className="mb-1.5 text-[14px] font-medium text-neutral-500">
+              {requiredLabel(t("common.password"))}
+            </Text>
+            <AuthFieldShell
+              hasError={Boolean(fieldErrors.password)}
+              className="flex-row items-center pr-1"
+            >
               <TextInput
                 value={password}
                 onChangeText={(text) => {
                   setPassword(text);
-                  if (fieldErrors.password) {
-                    setFieldErrors((e) => ({ ...e, password: undefined }));
-                  }
+                  clearError("password");
+                }}
+                onBlur={() => {
+                  markTouched("password");
+                  validateField("password");
                 }}
                 secureTextEntry={passwordObscured}
                 className="min-h-[50px] flex-1 px-4 py-3.5 pr-1 text-base text-neutral-900"
@@ -509,7 +597,7 @@ export function SignupScreen() {
                 />
               </Pressable>
             </AuthFieldShell>
-            {fieldErrors.password ? (
+            {touched.password && fieldErrors.password ? (
               <Text className="mt-1 text-sm text-red-600">
                 {fieldErrors.password}
               </Text>
@@ -519,19 +607,33 @@ export function SignupScreen() {
           <View className="gap-3 py-2">
             {(
               [
-                [privacyAccepted, setPrivacyAccepted, t("signup.consentPrivacy"), true],
-                [dataProcessingConsent, setDataProcessingConsent, t("signup.consentDataProcessing"), true],
-                [termsAccepted, setTermsAccepted, t("signup.consentTerms"), false],
-                [notificationsConsent, setNotificationsConsent, t("signup.consentNotifications"), false],
+                [
+                  privacyAccepted,
+                  setPrivacyAccepted,
+                  t("signup.consentPrivacy"),
+                  true,
+                ],
+                [
+                  dataProcessingConsent,
+                  setDataProcessingConsent,
+                  t("signup.consentDataProcessing"),
+                  true,
+                ],
+                [termsAccepted, setTermsAccepted, t("signup.consentTerms"), true],
+                [
+                  notificationsConsent,
+                  setNotificationsConsent,
+                  t("signup.consentNotifications"),
+                  false,
+                ],
               ] as const
-            ).map(([checked, setter, label]) => (
+            ).map(([checked, setter, label, required]) => (
               <Pressable
                 key={label}
                 onPress={() => {
                   setter(!checked);
-                  if (fieldErrors.consent) {
-                    setFieldErrors((e) => ({ ...e, consent: undefined }));
-                  }
+                  markTouched("consent");
+                  clearError("consent");
                 }}
                 className="flex-row items-start gap-3"
                 accessibilityRole="checkbox"
@@ -542,10 +644,12 @@ export function SignupScreen() {
                   size={22}
                   color={PRIMARY}
                 />
-                <Text className="flex-1 text-sm leading-5 text-neutral-700">{label}</Text>
+                <Text className="flex-1 text-sm leading-5 text-neutral-700">
+                  {required ? requiredLabel(label) : label}
+                </Text>
               </Pressable>
             ))}
-            {fieldErrors.consent ? (
+            {touched.consent && fieldErrors.consent ? (
               <Text className="text-sm text-red-600">{fieldErrors.consent}</Text>
             ) : null}
           </View>
@@ -554,7 +658,7 @@ export function SignupScreen() {
             label={t("common.register")}
             onPress={onSubmit}
             loading={signupMutation.isPending}
-            disabled={googleMutation.isPending || signupMutation.isPending}
+            disabled={registerDisabled}
             className="mt-3 h-[54px] w-full"
           />
 
@@ -564,8 +668,8 @@ export function SignupScreen() {
             disabled={signupMutation.isPending}
           />
           <View style={{ height: insets.bottom + 32 }} />
-          </View>
         </View>
+      </View>
     </KeyboardAwareForm>
   );
 }

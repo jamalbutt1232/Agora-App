@@ -1,6 +1,9 @@
 """Load secrets and service settings from environment (.env), not source code."""
+from __future__ import annotations
+
 import os
 from pathlib import Path
+from typing import Any
 
 from dotenv import load_dotenv
 
@@ -19,6 +22,11 @@ def _env(key: str, default: str | None = None) -> str:
     )
 
 
+def _env_bool(key: str, default: str = "false") -> bool:
+    """Parse a truthy env flag (`1` / `true` / `yes` / `on`)."""
+    return _env(key, default).lower() in ("1", "true", "yes", "on")
+
+
 def jwt_secret() -> str:
     return _env("JWT_SECRET")
 
@@ -26,6 +34,16 @@ def jwt_secret() -> str:
 def google_web_client_id() -> str:
     """OAuth 2.0 Web client ID used to verify Google ID tokens (audience)."""
     return _env("GOOGLE_WEB_CLIENT_ID")
+
+
+def mask_google_client_id_for_log(client_id: str) -> str:
+    """Safe log form: first 8 + **** + last 4 chars."""
+    v = (client_id or "").strip()
+    if not v:
+        return "(missing)"
+    if len(v) <= 12:
+        return "****"
+    return f"{v[:8]}****{v[-4:]}"
 
 
 def stripe_secret_key() -> str:
@@ -100,9 +118,8 @@ def mobile_app_scheme() -> str:
 
 
 def allow_admin_mark_paid() -> bool:
-    """Dev bypass for manual mark-paid; disable in production (`ALLOW_ADMIN_MARK_PAID=false`)."""
-    raw = _env("ALLOW_ADMIN_MARK_PAID", "true").lower()
-    return raw in ("1", "true", "yes", "on")
+    """Manual mark-paid bypass; defaults off. Set ALLOW_ADMIN_MARK_PAID=true only in trusted local/dev."""
+    return _env_bool("ALLOW_ADMIN_MARK_PAID", "false")
 
 
 def aws_access_key_id() -> str:
@@ -158,8 +175,7 @@ def public_api_base_url() -> str:
 
 def r2_profile_urls_via_api() -> bool:
     """When true, presigned uploads return PUBLIC_API_BASE_URL/media/object/… URLs."""
-    raw = _env("R2_PROFILE_URLS_VIA_API", "true").lower()
-    return raw in ("1", "true", "yes", "on")
+    return _env_bool("R2_PROFILE_URLS_VIA_API", "true")
 
 
 def mail_server() -> str:
@@ -171,7 +187,11 @@ def mail_port() -> int:
 
 
 def mail_use_ssl() -> bool:
-    return _env("MAIL_USE_SSL", "true").lower() in ("1", "true", "yes", "on")
+    return _env_bool("MAIL_USE_SSL", "true")
+
+
+def mail_use_tls() -> bool:
+    return _env_bool("MAIL_USE_TLS", "false")
 
 
 def mail_username() -> str:
@@ -179,7 +199,52 @@ def mail_username() -> str:
 
 
 def mail_password() -> str:
-    return _env("MAIL_PASSWORD", "")
+    """
+    SMTP password / Gmail App Password.
+    Gmail displays App Passwords with spaces; strip spaces and wrapping quotes.
+    """
+    raw = _env("MAIL_PASSWORD", "").strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+        raw = raw[1:-1]
+    return raw.replace(" ", "")
+
+
+def mail_default_sender() -> str:
+    """From address; defaults to MAIL_USERNAME when MAIL_DEFAULT_SENDER is unset."""
+    return _env("MAIL_DEFAULT_SENDER", mail_username())
+
+
+def validate_mail_ssl_tls_config(
+    *,
+    use_ssl: bool | None = None,
+    use_tls: bool | None = None,
+    port: int | None = None,
+) -> None:
+    """
+    Reject invalid SSL/TLS combinations. Does not rewrite caller settings.
+    Never includes credentials in the error message.
+    """
+    ssl_on = mail_use_ssl() if use_ssl is None else bool(use_ssl)
+    tls_on = mail_use_tls() if use_tls is None else bool(use_tls)
+    resolved_port = mail_port() if port is None else int(port)
+
+    if ssl_on and tls_on:
+        raise RuntimeError(
+            "Invalid mail configuration: MAIL_USE_SSL and MAIL_USE_TLS cannot both be true. "
+            "Use port 465 with MAIL_USE_SSL=true and MAIL_USE_TLS=false, "
+            "or port 587 with MAIL_USE_SSL=false and MAIL_USE_TLS=true."
+        )
+
+    if resolved_port == 465 and not ssl_on:
+        raise RuntimeError(
+            "Invalid mail configuration: port 465 requires MAIL_USE_SSL=true "
+            "(and MAIL_USE_TLS=false)."
+        )
+    if resolved_port == 587 and not tls_on:
+        raise RuntimeError(
+            "Invalid mail configuration: port 587 requires MAIL_USE_TLS=true "
+            "(and MAIL_USE_SSL=false)."
+        )
 
 
 def _first_env(*keys: str) -> str:
@@ -223,12 +288,7 @@ def mysql_pool_size() -> int:
 
 
 def mysql_autocommit() -> bool:
-    return _env("MYSQL_AUTOCOMMIT", "true").lower() in (
-        "1",
-        "true",
-        "yes",
-        "on",
-    )
+    return _env_bool("MYSQL_AUTOCOMMIT", "true")
 
 
 def mysql_charset() -> str:
@@ -240,15 +300,10 @@ def mysql_collation() -> str:
 
 
 def mysql_pool_reset_session() -> bool:
-    return _env("MYSQL_POOL_RESET_SESSION", "false").lower() in (
-        "1",
-        "true",
-        "yes",
-        "on",
-    )
+    return _env_bool("MYSQL_POOL_RESET_SESSION", "false")
 
 
-def apply_mysql_config(app) -> None:
+def apply_mysql_config(app: Any) -> None:
     """MySQL pool settings for Flask (`flask_mysqlpool_compat.MySQLPool`)."""
     app.config["MYSQL_HOST"] = mysql_host()
     app.config["MYSQL_PORT"] = mysql_port()
@@ -279,7 +334,7 @@ def webhook_mysql_connector_config() -> dict:
     }
 
 
-def apply_flask_config(app) -> None:
+def apply_flask_config(app: Any) -> None:
     """Apply shared config keys onto a Flask app instance (from `.env` only)."""
     apply_mysql_config(app)
     app.config["SECRET_KEY_JWT"] = jwt_secret()
@@ -287,11 +342,18 @@ def apply_flask_config(app) -> None:
     app.config["S3_KEY"] = aws_access_key_id()
     app.config["S3_SECRET"] = aws_secret_access_key()
     app.config["S3_LOCATION"] = s3_public_base_url()
+
+    use_ssl = mail_use_ssl()
+    use_tls = mail_use_tls()
+    port = mail_port()
+    validate_mail_ssl_tls_config(use_ssl=use_ssl, use_tls=use_tls, port=port)
+
     app.config.update(
         MAIL_SERVER=mail_server(),
-        MAIL_PORT=mail_port(),
-        MAIL_USE_SSL=mail_use_ssl(),
-        MAIL_USE_TLS=False,
+        MAIL_PORT=port,
+        MAIL_USE_SSL=use_ssl,
+        MAIL_USE_TLS=use_tls,
         MAIL_USERNAME=mail_username(),
         MAIL_PASSWORD=mail_password(),
+        MAIL_DEFAULT_SENDER=mail_default_sender(),
     )

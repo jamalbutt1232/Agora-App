@@ -722,6 +722,11 @@ export function PoliticianRequestScreen() {
                 <TextInput
                   value={value}
                   onChangeText={setter}
+                  onBlur={
+                    key === "email"
+                      ? () => setEmail((prev) => prev.trim().toLowerCase())
+                      : undefined
+                  }
                   secureTextEntry={key === "password"}
                   keyboardType={
                     keyboard === "email-address"
@@ -731,12 +736,18 @@ export function PoliticianRequestScreen() {
                         : "default"
                   }
                   autoCapitalize={key === "email" ? "none" : "words"}
+                  autoCorrect={key === "email" ? false : undefined}
                   className="px-4 py-3.5 text-base text-neutral-900"
                   placeholderTextColor="#9ca3af"
                 />
               </AuthFieldShell>
               {fieldErrors[key] ? (
                 <Text className="mt-1 text-sm text-red-600">{fieldErrors[key]}</Text>
+              ) : null}
+              {key === "email" ? (
+                <Text className="mt-1.5 text-xs leading-4 text-neutral-500">
+                  {t("politicianRequest.emailHint")}
+                </Text>
               ) : null}
             </View>
           ))}
