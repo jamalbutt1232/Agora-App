@@ -1,4 +1,4 @@
--- Demo perception polls (surveys) for local / QA testing (Schema V2).
+﻿-- Demo perception polls (surveys) for local / QA testing (Schema V2).
 -- Run after seed_survey_topics.sql (requires surveyTopic rows).
 -- Safe to re-run: details = demo_seed_slug:survey:<slug>
 -- Inserts: ballot (SURVEY), ballotOption (1–5), optional ballotVote for first user.
@@ -18,7 +18,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate road conditions in your area?',
+    'Come valuti le condizioni delle strade nella tua zona?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -38,7 +38,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate public transport in your city?',
+    'Come valuti i trasporti pubblici nella tua città?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -58,7 +58,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate public safety in your area?',
+    'Come valuti la sicurezza pubblica nella tua zona?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -78,7 +78,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate parks and green spaces in your area?',
+    'Come valuti i parchi e gli spazi verdi nella tua zona?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -98,7 +98,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate waste collection and recycling services?',
+    'Come valuti la raccolta rifiuti e i servizi di riciclo?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -118,7 +118,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate street lighting in your area?',
+    'Come valuti l''illuminazione stradale nella tua zona?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -138,7 +138,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate local social services and community support?',
+    'Come valuti i servizi sociali e il supporto alla comunità?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -158,7 +158,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate schools and education facilities in your area?',
+    'Come valuti le scuole e le strutture scolastiche nella tua zona?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -178,7 +178,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate healthcare access in your area?',
+    'Come valuti l''accesso alla sanità nella tua zona?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -198,7 +198,7 @@ INSERT INTO ballot (
 SELECT
     'SURVEY',
     CONCAT('Topic: ', st.nameKey),
-    'How would you rate local shops and business activity?',
+    'Come valuti i negozi e l''attività commerciale locale?',
     st.topicID,
     'SATISFACTION_5',
     DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 90 DAY),
@@ -280,3 +280,5 @@ WHERE b.ballotKind = 'SURVEY'
 -- SELECT * FROM surveyVotes sv
 -- JOIN survey s ON s.surveyID = sv.surveyID
 -- WHERE s.details LIKE 'demo_seed_slug:survey:%';
+
+

@@ -27,6 +27,7 @@ import type { QuestionListRow } from "../../services/questionService";
 import { questionUserHasVoted } from "../../services/questionService";
 import { FavouriteHeartButton } from "../../components/common/FavouriteHeartButton";
 import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
+import { localizeBallotText } from "../../utils/ballotContentLocalize";
 import { questionListKey, questionRowId } from "../../utils/listKeys";
 import { useAuthStore } from "../../store/authStore";
 
@@ -46,7 +47,7 @@ function matchesQuery(item: QuestionListRow, q: string): boolean {
 }
 
 export function ConsultationSearchScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<Nav>();
   const cityId = useAuthStore((s) => s.session?.cId ?? "");
   const [query, setQuery] = useState("");
@@ -60,7 +61,9 @@ export function ConsultationSearchScreen() {
   function openQuestion(item: QuestionListRow) {
     const qId = questionRowId(item as Record<string, unknown>);
     if (qId == null) return;
-    const text = item.QuestionText?.trim() || t("questionDetail.headerFallback");
+    const text =
+      localizeBallotText(item.QuestionText, i18n.language) ||
+      t("questionDetail.headerFallback");
     const title = text.length > 42 ? `${text.slice(0, 40)}…` : text;
     navigation.navigate("QuestionDetail", {
       questionId: qId,
@@ -187,7 +190,8 @@ export function ConsultationSearchScreen() {
               </View>
               <View className="min-w-0 flex-1">
                 <Text className="font-heading text-[16px] leading-5 text-neutral-900">
-                  {item.QuestionText}
+                  {localizeBallotText(item.QuestionText, i18n.language) ||
+                    item.QuestionText}
                 </Text>
                 {displayDetails ? (
                   <Text
@@ -195,7 +199,7 @@ export function ConsultationSearchScreen() {
                     style={{ color: APP_INK_MUTED }}
                     numberOfLines={2}
                   >
-                    {displayDetails}
+                    {localizeBallotText(displayDetails, i18n.language)}
                   </Text>
                 ) : null}
               </View>

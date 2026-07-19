@@ -103,7 +103,7 @@ function BinaryResults({ bucket }: { bucket: SurveyResultsBucket }) {
 }
 
 export function SurveyResultsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { params } = useRoute<R>();
   const [tab, setTab] = useState<TabKey>("national");
 
@@ -167,11 +167,15 @@ export function SurveyResultsScreen() {
     bucketHasData(data.region) ||
     bucketHasData(data.national);
 
-  const questionTitle = surveyDisplayTitle(t, {
-    surveyText: params.surveyText,
-    questionText: params.questionText,
-    topicNameKey: params.topicNameKey,
-  });
+  const questionTitle = surveyDisplayTitle(
+    t,
+    {
+      surveyText: params.surveyText,
+      questionText: params.questionText,
+      topicNameKey: params.topicNameKey,
+    },
+    i18n.language,
+  );
 
   const tabVoteCount = bucketVoteCount(bucket);
 

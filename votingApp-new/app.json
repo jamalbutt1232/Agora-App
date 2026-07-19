@@ -3,11 +3,12 @@
     "name": "Agora-votingApp",
     "slug": "votingApp-rn",
     "scheme": "votingapprn",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "backgroundColor": "#ffffff",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -22,7 +23,7 @@
       }
     },
     "android": {
-      "versionCode": 3,
+      "versionCode": 4,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
@@ -47,12 +48,24 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.agora.appVoting"
     },
+    "androidNavigationBar": {
+      "barStyle": "dark-content",
+      "backgroundColor": "#FFFFFF",
+      "enforceContrast": true
+    },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-secure-store",
       "expo-font",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": true,
+          "style": "dark"
+        }
+      ],
       [
         "expo-image-picker",
         {

@@ -319,6 +319,7 @@ export function EditProfileScreen() {
             <AvatarImage
               uri={displayPhotoUri}
               size={logoSize}
+              gender={gender}
               initials={name.trim().slice(0, 2).toUpperCase() || "?"}
               style={{
                 borderWidth: 2,

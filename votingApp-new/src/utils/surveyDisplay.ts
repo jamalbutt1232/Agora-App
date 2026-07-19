@@ -1,3 +1,5 @@
+import { localizeBallotText } from "./ballotContentLocalize";
+
 /** Extract i18n topic key embedded in seed slugs like `Topic: surveys.topics.roads`. */
 function topicKeyFromSurveyText(raw: string): string | null {
   const trimmed = raw.trim();
@@ -15,8 +17,9 @@ export function surveyDisplayTitle(
     questionText?: string | null;
     topicNameKey?: string | null;
   },
+  language?: string,
 ): string {
-  const question = input.questionText?.trim();
+  const question = localizeBallotText(input.questionText, language);
   if (question) return question;
 
   const key =
@@ -27,7 +30,11 @@ export function surveyDisplayTitle(
     return t(key);
   }
 
-  return input.surveyText.trim() || "";
+  const surveyText = input.surveyText.trim();
+  if (surveyText.toLowerCase() === "survey") {
+    return t("surveys.label");
+  }
+  return localizeBallotText(surveyText, language) || surveyText;
 }
 
 export function surveyNavTitle(
@@ -38,8 +45,13 @@ export function surveyNavTitle(
     topicNameKey?: string | null;
   },
   maxLen = 28,
+  language?: string,
 ): string {
-  const title = surveyDisplayTitle(t, input);
+  const title = surveyDisplayTitle(t, input, language);
   if (title.length <= maxLen) return title;
   return `${title.slice(0, maxLen - 1)}…`;
+}
+
+export function surveyTypeLabel(t: (key: string) => string): string {
+  return t("surveys.label");
 }

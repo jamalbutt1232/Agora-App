@@ -25,6 +25,7 @@ export type HomeStackParamList = {
   };
   ConsultationSearch: undefined;
   QuestionsList: undefined;
+  ConsultationQuestionnaire: undefined;
   QuestionDetail: {
     questionId: number;
     title?: string;

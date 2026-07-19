@@ -18,6 +18,7 @@ import {
 import type { HomeStackParamList } from "../../navigation/types";
 import { useAllFavourites } from "../../services/favouriteService";
 import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
+import { localizeBallotText } from "../../utils/ballotContentLocalize";
 import { surveyDisplayTitle } from "../../utils/surveyDisplay";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
@@ -158,7 +159,8 @@ export function FavouritesScreen() {
                   </View>
                   <View className="min-w-0 flex-1">
                     <Text className="font-heading text-[16px] leading-5 text-neutral-900">
-                      {item.QuestionText}
+                      {localizeBallotText(item.QuestionText, i18n.language) ||
+                        item.QuestionText}
                     </Text>
                     {displayDetails ? (
                       <Text
@@ -166,7 +168,7 @@ export function FavouritesScreen() {
                         style={{ color: APP_INK_MUTED }}
                         numberOfLines={2}
                       >
-                        {displayDetails}
+                        {localizeBallotText(displayDetails, i18n.language)}
                       </Text>
                     ) : null}
                   </View>
@@ -213,17 +215,24 @@ export function FavouritesScreen() {
               >
                 <MaterialIcons name="poll" size={22} color={APP_PRIMARY} />
                 <Text className="ml-3 flex-1 font-heading text-[16px] text-neutral-900">
-                  {surveyDisplayTitle(t, {
-                    surveyText: item.surveyText,
-                    questionText: item.questionText,
-                    topicNameKey: item.topicNameKey,
-                  })}
+                  {surveyDisplayTitle(
+                    t,
+                    {
+                      surveyText: item.surveyText,
+                      questionText: item.questionText,
+                      topicNameKey: item.topicNameKey,
+                    },
+                    i18n.language,
+                  )}
                 </Text>
                 <FavouriteHeartButton kind="poll" id={item.surveyID} />
               </View>
               <View className="px-4 py-3">
                 <Text className="text-sm leading-5" style={{ color: APP_INK_MUTED }} numberOfLines={2}>
-                  {item.questionText ?? item.surveyText}
+                  {localizeBallotText(
+                    item.questionText ?? item.surveyText,
+                    i18n.language,
+                  )}
                 </Text>
               </View>
             </Pressable>

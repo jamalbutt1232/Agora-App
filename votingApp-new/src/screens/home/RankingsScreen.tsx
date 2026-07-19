@@ -12,12 +12,14 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AvatarImage } from "../../components/common/AvatarImage";
 import { DetailScreenLayout } from "../../components/ui/DetailScreenLayout";
 import { PrimaryCta } from "../../components/ui/PrimaryCta";
 import { StateCard } from "../../components/ui/StateCard";
 import {
+  APP_CANVAS,
   APP_CARD_SHELL,
   APP_INK_MUTED,
   APP_PRIMARY,
@@ -28,12 +30,13 @@ import {
   useRankingsQuery,
   type RankingFigureRow,
 } from "../../services/rankingService";
-import { initialsFromDisplayName } from "../../utils/imageUri";
+import { resolveFigureGender } from "../../utils/figureGender";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList>;
 
-/** Fixed card height so likes/dislikes columns align visually. */
-const RANKING_CARD_MIN_HEIGHT = 196;
+/** Fixed card height so likes/dislikes columns align; overflow clipped so names don't overlap. */
+const RANKING_CARD_HEIGHT = 200;
+const COLUMN_HEADER_HEIGHT = 44;
 
 type RankingCardProps = {
   row: RankingFigureRow;
@@ -55,8 +58,16 @@ function RankingCard({
   return (
     <Pressable
       onPress={onPress}
-      className="mb-3 items-center px-1 py-2 active:opacity-90"
-      style={[APP_CARD_SHELL, { minHeight: RANKING_CARD_MIN_HEIGHT, width: columnWidth }]}
+      className="mb-3 items-center overflow-hidden px-1 py-2 active:opacity-90"
+      style={[
+        APP_CARD_SHELL,
+        {
+          height: RANKING_CARD_HEIGHT,
+          width: columnWidth,
+          zIndex: 0,
+          elevation: 2,
+        },
+      ]}
     >
       {rank != null ? (
         <View
@@ -72,34 +83,36 @@ function RankingCard({
       )}
       <AvatarImage
         uri={row.picture}
-        size={Math.min(88, columnWidth - 32)}
-        initials={initialsFromDisplayName(row.PFname)}
+        size={Math.min(72, columnWidth - 40)}
+        gender={resolveFigureGender({
+          gender: (row as { gender?: string | null }).gender,
+          name: row.PFname,
+          designation: row.designation,
+        })}
         style={{
-          backgroundColor: APP_SURFACE_LAVENDER,
           borderWidth: 2,
           borderColor: `${APP_PRIMARY}22`,
         }}
       />
-      <View className="mt-2 min-h-[36px] justify-center px-2">
+      <View className="mt-2 h-[20px] justify-center px-2">
         {countLabel ? (
           <Text
             className="text-center text-xs font-semibold"
             style={{ color: countColor }}
+            numberOfLines={1}
           >
             {countLabel}
           </Text>
         ) : (
-          <Text
-            className="text-center text-xs"
-            style={{ color: APP_INK_MUTED }}
-          >
+          <Text className="text-center text-xs" style={{ color: APP_INK_MUTED }}>
             —
           </Text>
         )}
       </View>
       <Text
-        className="mt-1 flex-1 px-2 text-center font-heading text-[15px] leading-5 text-neutral-900"
+        className="mt-1 px-2 text-center font-heading text-[14px] leading-5 text-neutral-900"
         numberOfLines={2}
+        style={{ maxHeight: 40 }}
       >
         {row.PFname}
       </Text>
@@ -117,29 +130,21 @@ type ColumnProps = {
   onPressRow: (row: RankingFigureRow) => void;
 };
 
-function RankingColumn({
-  title,
-  icon,
+function RankingColumnBody({
   iconColor,
   countLabel,
   rows,
   columnWidth,
   onPressRow,
-}: ColumnProps) {
+}: Omit<ColumnProps, "title" | "icon"> & { iconColor: string }) {
   const { t } = useTranslation();
 
   return (
     <View style={{ width: columnWidth }}>
-      <View className="mb-3 flex-row items-center justify-center gap-2">
-        <MaterialIcons name={icon} size={20} color={iconColor} />
-        <Text className="font-heading text-[17px]" style={{ color: iconColor }}>
-          {title}
-        </Text>
-      </View>
       {rows.length === 0 ? (
         <Text
           className="px-2 text-center text-sm leading-5"
-          style={{ color: APP_INK_MUTED, minHeight: RANKING_CARD_MIN_HEIGHT }}
+          style={{ color: APP_INK_MUTED, minHeight: RANKING_CARD_HEIGHT }}
         >
           {t("rankings.emptyColumn")}
         </Text>
@@ -206,6 +211,7 @@ export function RankingsScreen() {
   const navigation = useNavigation<Nav>();
   const qc = useQueryClient();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const rankingsQ = useRankingsQuery();
 
   useFocusEffect(
@@ -285,50 +291,82 @@ export function RankingsScreen() {
   }
 
   return (
-    <ScrollView
-      className="flex-1"
-      contentContainerStyle={{ paddingBottom: 36 }}
-      showsVerticalScrollIndicator={false}
-    >
-      <View className="px-4 pt-4">
+    <View className="flex-1" style={{ backgroundColor: APP_CANVAS }}>
+      {/* Intro + sticky column headers sit outside the scroll so they never cover cards. */}
+      <View className="px-4 pt-4" style={{ backgroundColor: APP_CANVAS, zIndex: 2 }}>
         <Text className="mb-1 font-heading text-[22px]" style={{ color: APP_PRIMARY }}>
           {t("rankings.title")}
         </Text>
-        <Text className="mb-4 text-[15px] leading-6" style={{ color: APP_INK_MUTED }}>
+        <Text className="mb-3 text-[15px] leading-6" style={{ color: APP_INK_MUTED }}>
           {t("rankings.intro")}
         </Text>
+        <View
+          className="flex-row border-b pb-2"
+          style={{
+            gap: gutter,
+            borderBottomColor: `${APP_PRIMARY}22`,
+            minHeight: COLUMN_HEADER_HEIGHT,
+            backgroundColor: APP_CANVAS,
+          }}
+        >
+          <View
+            className="flex-row items-center justify-center gap-2"
+            style={{ width: columnWidth }}
+          >
+            <MaterialIcons name="thumb-up" size={20} color={APP_PRIMARY} />
+            <Text className="font-heading text-[17px]" style={{ color: APP_PRIMARY }}>
+              {t("rankings.likesColumn")}
+            </Text>
+          </View>
+          <View
+            className="flex-row items-center justify-center gap-2"
+            style={{ width: columnWidth }}
+          >
+            <MaterialIcons name="thumb-down" size={20} color="#b91c1c" />
+            <Text className="font-heading text-[17px]" style={{ color: "#b91c1c" }}>
+              {t("rankings.dislikesColumn")}
+            </Text>
+          </View>
+        </View>
+      </View>
 
-        <View className="flex-row" style={{ gap: gutter }}>
-          <RankingColumn
-            title={t("rankings.likesColumn")}
-            icon="thumb-up"
-            iconColor={APP_PRIMARY}
-            countLabel={(row) =>
-              t("rankings.likesCount", { count: row.likes ?? 0 })
-            }
-            rows={likes}
-            columnWidth={columnWidth}
-            onPressRow={openFigure}
-          />
-          <RankingColumn
-            title={t("rankings.dislikesColumn")}
-            icon="thumb-down"
-            iconColor="#b91c1c"
-            countLabel={(row) =>
-              t("rankings.dislikesCount", { count: row.dislikes ?? 0 })
-            }
-            rows={dislikes}
+      <ScrollView
+        className="flex-1"
+        contentContainerStyle={{
+          paddingTop: 12,
+          paddingBottom: 36 + Math.max(insets.bottom, 0),
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View className="px-4">
+          <View className="flex-row" style={{ gap: gutter }}>
+            <RankingColumnBody
+              iconColor={APP_PRIMARY}
+              countLabel={(row) =>
+                t("rankings.likesCount", { count: row.likes ?? 0 })
+              }
+              rows={likes}
+              columnWidth={columnWidth}
+              onPressRow={openFigure}
+            />
+            <RankingColumnBody
+              iconColor="#b91c1c"
+              countLabel={(row) =>
+                t("rankings.dislikesCount", { count: row.dislikes ?? 0 })
+              }
+              rows={dislikes}
+              columnWidth={columnWidth}
+              onPressRow={openFigure}
+            />
+          </View>
+
+          <NoVotesSection
+            rows={noVotes}
             columnWidth={columnWidth}
             onPressRow={openFigure}
           />
         </View>
-
-        <NoVotesSection
-          rows={noVotes}
-          columnWidth={columnWidth}
-          onPressRow={openFigure}
-        />
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }

@@ -42,6 +42,12 @@ export type PublicFigureListRow = {
   answer?: boolean | number | null;
   designation?: string | null;
   cityID?: number | null;
+  /** Joined from `city.cityName` when available. */
+  cityName?: string | null;
+  /** Municipality / territory label from catalog import. */
+  territoryLabel?: string | null;
+  /** Optional m/f/u from API when present. */
+  gender?: string | null;
   isGoldenvote?: number | boolean | null;
   isGoldenVote?: number | boolean | null;
   goldenVoteUsed?: boolean;
@@ -53,6 +59,16 @@ export type PublicFigureListRow = {
   isOwnProfile?: boolean | number | null;
   [key: string]: unknown;
 };
+
+/** Municipality label for filters: city name, then territory label. */
+export function figureMunicipalityLabel(
+  row: PublicFigureListRow,
+): string {
+  const city = String(row.cityName ?? "").trim();
+  if (city) return city;
+  const territory = String(row.territoryLabel ?? "").trim();
+  return territory;
+}
 
 export type VoteFrequencyRow = {
   answer: boolean | number | string;

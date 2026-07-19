@@ -5,6 +5,7 @@ import { colors } from "../constants/colors";
 import { fontFamily } from "../constants/fonts";
 import { AboutAgoraScreen } from "../screens/home/AboutAgoraScreen";
 import { ConsultationSearchScreen } from "../screens/home/ConsultationSearchScreen";
+import { ConsultationQuestionnaireScreen } from "../screens/home/ConsultationQuestionnaireScreen";
 import { ExpiringVotesScreen } from "../screens/home/ExpiringVotesScreen";
 import { GenericStubScreen } from "../screens/home/GenericStubScreen";
 import { NotificationPreferencesScreen } from "../screens/home/NotificationPreferencesScreen";
@@ -41,6 +42,7 @@ export function HomeStackNavigator() {
         headerStyle: { backgroundColor: colors.primary },
         headerTintColor: "#fff",
         headerTitleStyle: { fontFamily: fontFamily.heading, fontSize: 20 },
+        headerBackTitle: t("common.back"),
       }}
     >
       <Stack.Screen name="HomeMain" component={HomeScreen} options={{ headerTitleAlign: "center" }} />
@@ -60,6 +62,11 @@ export function HomeStackNavigator() {
         name="QuestionsList"
         component={QuestionsListScreen}
         options={{ title: t("nav.consultations") }}
+      />
+      <Stack.Screen
+        name="ConsultationQuestionnaire"
+        component={ConsultationQuestionnaireScreen}
+        options={{ title: t("consultationPack.title") }}
       />
       <Stack.Screen
         name="ConsultationSearch"

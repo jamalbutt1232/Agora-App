@@ -1,4 +1,5 @@
 import { appAlert } from "../../utils/appAlert";
+import { localizeBallotText } from "../../utils/ballotContentLocalize";
 import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -87,7 +88,12 @@ export function QuestionDetailScreen() {
   const displayDetails = ballotDetailsForDisplay(params.details);
 
   const questionText =
-    params.questionText?.trim() || t("questionDetail.headerFallback");
+    localizeBallotText(params.questionText, i18n.language) ||
+    t("questionDetail.headerFallback");
+  const displayDetailsLocalized = localizeBallotText(
+    displayDetails,
+    i18n.language,
+  );
   const listQ = useQuestionsByCityQuery();
   const listRow = useMemo(
     () =>
@@ -209,12 +215,12 @@ export function QuestionDetailScreen() {
           <Text className="text-[22px] font-heading leading-8 text-neutral-900">
             {questionText}
           </Text>
-          {displayDetails ? (
+          {displayDetailsLocalized ? (
             <Text
               className="mt-2 text-base leading-6"
               style={{ color: APP_INK_MUTED }}
             >
-              {displayDetails}
+              {displayDetailsLocalized}
             </Text>
           ) : null}
           <View

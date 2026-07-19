@@ -30,6 +30,7 @@ import { useVerifiedPolitician } from "../../hooks/useVerifiedPolitician";
 import type { HomeStackParamList } from "../../navigation/types";
 import { useMyBallotSubmissions } from "../../services/politicianSubmissionService";
 import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
+import { localizeBallotText } from "../../utils/ballotContentLocalize";
 import {
   consultationCountForCity,
   questionUserHasVoted,
@@ -40,6 +41,31 @@ import { appAlert } from "../../utils/appAlert";
 import { questionListKey, questionRowId } from "../../utils/listKeys";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "QuestionsList">;
+
+function formatConsultationEnd(endDate: string, locale: string): string {
+  const d = new Date(endDate);
+  if (!Number.isFinite(d.getTime())) return endDate;
+  try {
+    return d.toLocaleString(locale, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return endDate;
+  }
+}
+
+function localizedQuestionText(
+  item: QuestionListRow,
+  language: string | undefined,
+  fallback: string,
+): string {
+  const raw = item.QuestionText?.trim() || fallback;
+  return localizeBallotText(raw, language) || raw;
+}
 
 function ListCountBanner({
   countQ,
@@ -84,7 +110,7 @@ function ListCountBanner({
 }
 
 export function QuestionsListScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigation = useNavigation<Nav>();
   const cityId = useAuthStore((s) => s.session?.cId ?? "");
   const { isVerifiedPolitician } = useVerifiedPolitician();
@@ -191,7 +217,11 @@ export function QuestionsListScreen() {
       appAlert(t("common.errorTitle"), t("common.tryLater"));
       return;
     }
-    const text = item.QuestionText?.trim() || t("questionDetail.headerFallback");
+    const text = localizedQuestionText(
+      item,
+      i18n.language,
+      t("questionDetail.headerFallback"),
+    );
     const title =
       text.length > 42 ? `${text.slice(0, 40)}…` : text;
     navigation.navigate("QuestionDetail", {
@@ -249,6 +279,20 @@ export function QuestionsListScreen() {
               />
             ) : null}
             <ListCountBanner countQ={countQ} indexCount={indexCount} />
+            {list.length > 0 ? (
+              <Pressable
+                onPress={() => navigation.navigate("ConsultationQuestionnaire")}
+                className="mx-4 mb-3 flex-row items-center justify-center rounded-[14px] py-3 active:opacity-95"
+                style={[{ backgroundColor: APP_PRIMARY }, APP_CTA_SHADOW]}
+                accessibilityRole="button"
+                accessibilityLabel={t("questionList.answerAllCta")}
+              >
+                <MaterialIcons name="playlist-add-check" size={22} color="#fff" />
+                <Text className="ml-2 font-button text-white">
+                  {t("questionList.answerAllCta")}
+                </Text>
+              </Pressable>
+            ) : null}
           </>
         }
         ListEmptyComponent={
@@ -288,7 +332,11 @@ export function QuestionsListScreen() {
               </View>
               <View className="min-w-0 flex-1">
                 <Text className="font-heading text-[16px] leading-5 text-neutral-900">
-                  {item.QuestionText}
+                  {localizedQuestionText(
+                    item,
+                    i18n.language,
+                    t("questionDetail.headerFallback"),
+                  )}
                 </Text>
                 {displayDetails ? (
                   <Text
@@ -296,7 +344,7 @@ export function QuestionsListScreen() {
                     style={{ color: APP_INK_MUTED }}
                     numberOfLines={3}
                   >
-                    {displayDetails}
+                    {localizeBallotText(displayDetails, i18n.language)}
                   </Text>
                 ) : null}
                 {item.endDate ? (
@@ -313,7 +361,9 @@ export function QuestionsListScreen() {
                       className="ml-1 text-xs font-semibold"
                       style={{ color: APP_PRIMARY }}
                     >
-                      {t("questionList.ends", { date: item.endDate })}
+                      {t("questionList.ends", {
+                        date: formatConsultationEnd(item.endDate, i18n.language),
+                      })}
                     </Text>
                   </View>
                 ) : null}

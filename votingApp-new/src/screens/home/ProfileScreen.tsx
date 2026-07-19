@@ -216,6 +216,7 @@ export function ProfileScreen() {
           <AvatarImage
             uri={citizenProfilePictureUri(session.picture)}
             size={logoSize}
+            gender={session.gender}
             initials={session.uName.trim().slice(0, 2).toUpperCase() || "?"}
             style={{
               borderWidth: 2,

@@ -22,6 +22,10 @@ _PICTURE_COALESCE = (
 _POLITICIAN_PICTURE_JOIN = (
     "LEFT JOIN politicianAccount pa ON pa.politicianID = publicFigure.politicianID"
 )
+_CITY_JOIN = "LEFT JOIN city ON city.cityID = publicFigure.cityID"
+_FIGURE_LOCATION_COLS = (
+    "publicFigure.cityID, city.cityName, publicFigure.territoryLabel"
+)
 
 
 def _normalize_bit(value):
@@ -136,11 +140,16 @@ class getPublicFigure(Resource):
             """
             select publicFigure.figureID, PFname, """
             + _PICTURE_COALESCE
-            + """, designation, answer, cityID, isGoldenvote,
+            + """, designation, answer, """
+            + _FIGURE_LOCATION_COLS
+            + """, isGoldenvote,
                    publicFigure.isVerified
             from publicFigure
             """
             + _POLITICIAN_PICTURE_JOIN
+            + """
+            """
+            + _CITY_JOIN
             + """
             left join (
                 select * from publicFigureVotes where userID = %(userID)s
@@ -210,11 +219,16 @@ class getPublicFigureDetail(Resource):
                 """
                 select publicFigure.figureID, PFname, """
                 + _PICTURE_COALESCE
-                + """, designation, cityID,
+                + """, designation, """
+                + _FIGURE_LOCATION_COLS
+                + """,
                        pfVotes.answer, pfVotes.isGoldenvote, publicFigure.isVerified
                 from publicFigure
                 """
                 + _POLITICIAN_PICTURE_JOIN
+                + """
+                """
+                + _CITY_JOIN
                 + """
                 left join publicFigureVotes pfVotes
                   on pfVotes.figureID = publicFigure.figureID
@@ -270,11 +284,16 @@ class getVotedThisWeekPublicFigure(Resource):
             """
             select publicFigure.figureID, PFname, """
             + _PICTURE_COALESCE
-            + """, designation, answer, cityID, isGoldenvote,
+            + """, designation, answer, """
+            + _FIGURE_LOCATION_COLS
+            + """, isGoldenvote,
                    publicFigure.isVerified
             from publicFigure
             """
             + _POLITICIAN_PICTURE_JOIN
+            + """
+            """
+            + _CITY_JOIN
             + """
             join (
                 select * from publicFigureVotes where userID = %(userID)s
@@ -342,12 +361,17 @@ class getNotvotedThisWeek(Resource):
                 """
                 select publicFigure.figureID, PFname, """
                 + _PICTURE_COALESCE
-                + """, designation, answer, cityID, isGoldenvote,
+                + """, designation, answer, """
+                + _FIGURE_LOCATION_COLS
+                + """, isGoldenvote,
                        publicFigure.isVerified
                 from publicFigureVotingHistory
                 join publicFigure on publicFigureVotingHistory.figureID = publicFigure.figureID
                 """
                 + _POLITICIAN_PICTURE_JOIN
+                + """
+                """
+                + _CITY_JOIN
                 + """
                 where publicFigureVotingHistory.userID = %(userID)s
                   and publicFigureVotingHistory.voteTime < NOW() - interval 7 day

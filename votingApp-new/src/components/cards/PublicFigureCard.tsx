@@ -7,13 +7,9 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
-import { initialsFromDisplayName } from "../../utils/imageUri";
+import { resolveFigureGender } from "../../utils/figureGender";
 import { AvatarImage } from "../common/AvatarImage";
 import { FavouriteHeartButton } from "../common/FavouriteHeartButton";
-import {
-  publicFigureIsVerified,
-  VerifiedCheckBadge,
-} from "../politician/PoliticianBadges";
 
 type VoteFlags = {
   isLiked?: boolean;
@@ -25,33 +21,35 @@ type FavouriteProps = {
   showFavourite?: boolean;
 };
 
-type CompactProps = VoteFlags &
+type SharedFigureProps = VoteFlags &
   FavouriteProps & {
-  variant: "compact";
-  name: string;
-  designation?: string | null;
-  picture?: string | null;
-  isVerified?: boolean | number | null;
-  onPress: () => void;
-};
+    name: string;
+    designation?: string | null;
+    picture?: string | null;
+    gender?: string | null;
+    /** Kept for API compatibility; verified badge removed per QA. */
+    isVerified?: boolean | number | null;
+    onPress: () => void;
+  };
 
-type RowProps = VoteFlags &
-  FavouriteProps & {
-  variant: "row";
-  name: string;
-  designation?: string | null;
-  picture?: string | null;
-  isVerified?: boolean | number | null;
-  onPress: () => void;
-};
+type CompactProps = SharedFigureProps & { variant: "compact" };
+type RowProps = SharedFigureProps & { variant: "row" };
 
 export type PublicFigureCardProps = CompactProps | RowProps;
 
 export function PublicFigureCard(props: PublicFigureCardProps) {
-  const { name, designation, picture, onPress, isLiked, isDisliked, figureId, showFavourite } =
-    props;
-  const isVerified = publicFigureIsVerified(props);
-  const initials = initialsFromDisplayName(name);
+  const {
+    name,
+    designation,
+    picture,
+    gender,
+    onPress,
+    isLiked,
+    isDisliked,
+    figureId,
+    showFavourite,
+  } = props;
+  const toneGender = resolveFigureGender({ gender, name, designation });
 
   if (props.variant === "compact") {
     return (
@@ -72,25 +70,21 @@ export function PublicFigureCard(props: PublicFigureCardProps) {
           <AvatarImage
             uri={picture}
             size={64}
-            initials={initials}
+            gender={toneGender}
             iconSize={28}
             style={{
-              backgroundColor: "#FFFFFF",
               borderWidth: 2,
               borderColor: `${APP_PRIMARY}22`,
             }}
           />
         </View>
         <View className="px-3 pb-3 pt-2">
-          <View className="flex-row flex-wrap items-center justify-center gap-1">
-            <Text
-              numberOfLines={2}
-              className="text-center font-button text-sm text-neutral-900"
-            >
-              {name}
-            </Text>
-            {isVerified ? <VerifiedCheckBadge size="sm" /> : null}
-          </View>
+          <Text
+            numberOfLines={2}
+            className="text-center font-button text-sm text-neutral-900"
+          >
+            {name}
+          </Text>
           {designation ? (
             <Text
               numberOfLines={1}
@@ -122,20 +116,16 @@ export function PublicFigureCard(props: PublicFigureCardProps) {
       <AvatarImage
         uri={picture}
         size={56}
-        initials={initials}
+        gender={toneGender}
         iconSize={26}
         style={{
           marginRight: 12,
-          backgroundColor: APP_SURFACE_LAVENDER,
           borderWidth: 1,
           borderColor: `${APP_PRIMARY}18`,
         }}
       />
       <View className="min-w-0 flex-1">
-        <View className="flex-row flex-wrap items-center gap-2">
-          <Text className="font-heading text-[16px] text-neutral-900">{name}</Text>
-          {isVerified ? <VerifiedCheckBadge size="sm" /> : null}
-        </View>
+        <Text className="font-heading text-[16px] text-neutral-900">{name}</Text>
         {designation ? (
           <Text
             className="mt-0.5 text-sm"

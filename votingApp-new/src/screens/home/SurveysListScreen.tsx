@@ -37,7 +37,9 @@ import {
   surveyVoteCounts,
 } from "../../services/surveyService";
 import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
+import { localizeBallotText } from "../../utils/ballotContentLocalize";
 import { surveyListKey, surveyRowId } from "../../utils/listKeys";
+import { surveyDisplayTitle } from "../../utils/surveyDisplay";
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "SurveysList">;
 
@@ -125,11 +127,15 @@ export function SurveysListScreen() {
   }
 
   function rowTitle(item: SurveyListRow, tFn: (k: string) => string): string {
-    const key = item.topicNameKey;
-    if (key?.startsWith("surveys.topics.")) {
-      return tFn(key);
-    }
-    return item.questionText ?? item.surveyText;
+    return surveyDisplayTitle(
+      tFn,
+      {
+        surveyText: item.surveyText,
+        questionText: item.questionText,
+        topicNameKey: item.topicNameKey,
+      },
+      i18n.language,
+    );
   }
 
   if (isPending) {
@@ -262,13 +268,34 @@ export function SurveysListScreen() {
                 <MaterialIcons name="chevron-right" size={24} color={APP_PRIMARY} />
               </View>
               <View className="px-4 py-3">
-                <Text
-                  className="text-[15px] leading-5"
-                  style={{ color: APP_INK_MUTED }}
-                  numberOfLines={2}
-                >
-                  {item.questionText ?? item.surveyText}
-                </Text>
+                {(() => {
+                  const body = localizeBallotText(
+                    item.questionText ?? item.surveyText,
+                    i18n.language,
+                  );
+                  const title = rowTitle(item, t);
+                  const showBody =
+                    body &&
+                    body !== title &&
+                    body.toLowerCase() !== "survey" &&
+                    body.toLowerCase() !== "sondaggio";
+                  return showBody ? (
+                    <Text
+                      className="text-[15px] leading-5"
+                      style={{ color: APP_INK_MUTED }}
+                      numberOfLines={2}
+                    >
+                      {body}
+                    </Text>
+                  ) : (
+                    <Text
+                      className="text-xs font-semibold uppercase tracking-wide"
+                      style={{ color: APP_PRIMARY }}
+                    >
+                      {t("surveys.label")}
+                    </Text>
+                  );
+                })()}
                 {isScaleResponseType(item.responseType) ? (
                   <View className="mt-5 flex-row flex-wrap gap-4 items-center">
                     {surveyScaleStats(item).avg != null ? (

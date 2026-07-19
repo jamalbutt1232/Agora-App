@@ -162,6 +162,7 @@ export function HomeScreen() {
           <AvatarImage
             uri={profilePhotoUri}
             size={40}
+            gender={session?.gender}
             initials={session?.uName?.trim().slice(0, 2).toUpperCase() || "?"}
             iconSize={22}
           />

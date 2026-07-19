@@ -14,11 +14,7 @@ import {
 } from "react-native";
 
 import { AvatarImage } from "../../components/common/AvatarImage";
-import {
-  publicFigureIsOwnProfile,
-  publicFigureIsVerified,
-  VerifiedCheckBadge,
-} from "../../components/politician/PoliticianBadges";
+import { publicFigureIsOwnProfile } from "../../components/politician/PoliticianBadges";
 import { SkeletonVoteCard } from "../../components/skeleton";
 import { ApprovalIndexCard } from "../../components/charts/ApprovalIndexCard";
 import { TrendBarChart } from "../../components/charts/TrendBarChart";
@@ -30,7 +26,8 @@ import {
   APP_CARD_SHELL,
   APP_INK_MUTED,
   APP_PRIMARY,
-  APP_SURFACE_LAVENDER} from "../../constants/appTheme";
+  APP_SURFACE_LAVENDER,
+} from "../../constants/appTheme";
 import { usePublicFiguresQuery } from "../../hooks/usePublicFigures";
 import { useAuthStore } from "../../store/authStore";
 import type { HomeStackParamList } from "../../navigation/types";
@@ -39,9 +36,10 @@ import {
   fetchPublicFigureDetail,
   fetchPublicFigureTrend,
   fetchPublicFigureVotes,
-  voteOnPublicFigure} from "../../services/publicFigureService";
+  voteOnPublicFigure,
+} from "../../services/publicFigureService";
+import { resolveFigureGender } from "../../utils/figureGender";
 import { trendRowsToMerged, voteTallies } from "../../utils/publicFigureCharts";
-import { initialsFromDisplayName } from "../../utils/imageUri";
 import {
   publicFigureCurrentVote,
   publicFigureGoldenVote,
@@ -139,8 +137,8 @@ export function PublicFigureDetailScreen() {
   const pictureUri =
     voteRow?.picture ?? detailQ.data?.[0]?.picture ?? listRow?.picture ?? null;
 
-  const isVerified = publicFigureIsVerified(voteRow ?? listRow ?? {});
   const isOwnProfile = publicFigureIsOwnProfile(detailQ.data?.[0] ?? {});
+  const [showGoldenHelp, setShowGoldenHelp] = useState(false);
 
   const votesQ = useQuery({
     queryKey: ["pfVotes", figureId],
@@ -283,21 +281,21 @@ export function PublicFigureDetailScreen() {
           <AvatarImage
             uri={pictureUri}
             size={72}
-            initials={initialsFromDisplayName(displayName)}
+            gender={resolveFigureGender({
+              gender: voteRow?.gender,
+              name: displayName,
+              designation: designation ?? voteRow?.designation,
+            })}
             style={{
-              backgroundColor: "#fff",
               borderWidth: 2,
               borderColor: `${APP_PRIMARY}22`,
             }}
           />
         </View>
         <View className="items-center px-4 pb-4 pt-3">
-          <View className="flex-row flex-wrap items-center justify-center gap-2">
-            <Text className="text-center text-2xl font-heading text-neutral-900">
-              {displayName}
-            </Text>
-            {isVerified ? <VerifiedCheckBadge /> : null}
-          </View>
+          <Text className="text-center text-2xl font-heading text-neutral-900">
+            {displayName}
+          </Text>
           {designation ? (
             <Text
               className="mt-1 text-center text-base leading-5"
@@ -368,23 +366,54 @@ export function PublicFigureDetailScreen() {
               {t("figureDetail.dislike")}
             </Text>
           </Pressable>
-          <Pressable
-            onPress={() => castVote(1, 1)}
-            disabled={goldenDisabled}
-            className="flex-row items-center justify-center rounded-[12px] border py-3 active:opacity-90"
-            style={{
-              borderColor: goldenSelected ? "#d97706" : "#fcd34d",
-              backgroundColor: goldenSelected ? "#FEF3C7" : "#FFFBEB",
-              borderWidth: goldenSelected ? 2 : 1,
-              opacity: goldenDisabled ? 0.5 : 1,
-            }}
-          >
-            <MaterialIcons name="star" size={22} color="#d97706" />
-            <Text className="ml-2 text-[15px] font-heading text-amber-900">
-              {t("figureDetail.golden")}
-            </Text>
-          </Pressable>
+          <View className="flex-row items-center gap-2">
+            <Pressable
+              onPress={() => castVote(1, 1)}
+              disabled={goldenDisabled}
+              className="min-w-0 flex-1 flex-row items-center justify-center rounded-[12px] border py-3 active:opacity-90"
+              style={{
+                borderColor: goldenSelected ? "#d97706" : "#fcd34d",
+                backgroundColor: goldenSelected ? "#FEF3C7" : "#FFFBEB",
+                borderWidth: goldenSelected ? 2 : 1,
+                opacity: goldenDisabled ? 0.5 : 1,
+              }}
+            >
+              <MaterialIcons name="star" size={22} color="#d97706" />
+              <Text className="ml-2 text-[15px] font-heading text-amber-900">
+                {t("figureDetail.golden")}
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => setShowGoldenHelp((v) => !v)}
+              hitSlop={8}
+              className="h-12 w-12 items-center justify-center rounded-[12px] border"
+              style={{
+                borderColor: "#fcd34d",
+                backgroundColor: "#FFFBEB",
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t("figureDetail.goldenHelpA11y")}
+            >
+              <MaterialIcons name="help-outline" size={22} color="#d97706" />
+            </Pressable>
+          </View>
         </View>
+        {showGoldenHelp ? (
+          <View className="px-3 pb-3">
+            <View
+              className="rounded-[10px] px-3 py-2.5"
+              style={{
+                backgroundColor: "#FFFBEB",
+                borderWidth: 1,
+                borderColor: "#fcd34d",
+              }}
+            >
+              <Text className="text-center text-sm leading-5 text-amber-950">
+                {t("figureDetail.goldenHelp")}
+              </Text>
+            </View>
+          </View>
+        ) : null}
         {currentVote != null ? (
           <View className="px-3 pb-3">
             <View

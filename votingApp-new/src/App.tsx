@@ -1,8 +1,10 @@
 import { hydrateAppLanguage } from "./i18n/config";
 import { NavigationContainer } from "@react-navigation/native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import * as NavigationBar from "expo-navigation-bar";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -31,6 +33,24 @@ const queryClient = new QueryClient({
   },
 });
 
+/** Opaque Android system nav: white background, laid out below content (not over it). */
+async function configureAndroidNavigationBar() {
+  if (Platform.OS !== "android") return;
+  try {
+    NavigationBar.setStyle("dark");
+    await NavigationBar.setButtonStyleAsync("dark");
+    // Prefer relative so the system bar is not a transparent overlay on app chrome.
+    await NavigationBar.setPositionAsync("relative");
+    await NavigationBar.setBackgroundColorAsync("#FFFFFF");
+  } catch {
+    try {
+      await NavigationBar.setBackgroundColorAsync("#FFFFFF");
+    } catch {
+      // Edge-to-edge builds may ignore some APIs; tab bar still paints opaque white.
+    }
+  }
+}
+
 function AuthBootstrap({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
@@ -38,6 +58,7 @@ function AuthBootstrap({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       await hydrateAppLanguage();
+      await configureAndroidNavigationBar();
       await migrateCitizenSessionFromSecureStore();
       if (cancelled) return;
       const json = await loadCitizenSessionJson();

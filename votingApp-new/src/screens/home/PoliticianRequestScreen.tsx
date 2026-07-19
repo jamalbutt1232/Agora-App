@@ -33,6 +33,7 @@ import {
   APP_PRIMARY,
   APP_SURFACE_LAVENDER,
 } from "../../constants/appTheme";
+import { resolveFigureGender } from "../../utils/figureGender";
 import {
   createPoliticianCheckoutSession,
   completePoliticianCheckoutSession,
@@ -82,7 +83,6 @@ import {
   politicianFormHasErrors,
   validatePoliticianSignup,
 } from "../../utils/politicianValidation";
-import { initialsFromDisplayName } from "../../utils/imageUri";
 import {
   pickProfileImageFromLibrary,
   type PickedProfileImage,
@@ -95,6 +95,14 @@ const TERRITORY_TYPES: PoliticianTerritoryType[] = [
   "region",
   "national",
 ];
+
+const AGORA_CONTACT_EMAIL = "agorapp.info@gmail.com";
+
+function initialRequestEmail(citizenEmail: string | undefined): string {
+  const email = (citizenEmail ?? "").trim().toLowerCase();
+  if (!email || email === AGORA_CONTACT_EMAIL) return "";
+  return email;
+}
 
 function statusMessageKey(
   status: PoliticianVerificationStatus,
@@ -158,7 +166,7 @@ export function PoliticianRequestScreen() {
   );
 
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState(citizenEmail ?? "");
+  const [email, setEmail] = useState(() => initialRequestEmail(citizenEmail));
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("");
   const [organization, setOrganization] = useState("");
@@ -169,6 +177,8 @@ export function PoliticianRequestScreen() {
   const [pendingPhoto, setPendingPhoto] = useState<PickedProfileImage | null>(null);
   const [photoPreviewUri, setPhotoPreviewUri] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  /** form → summary review → submit/pay */
+  const [formStep, setFormStep] = useState<"form" | "summary">("form");
 
   const territoryOptions = useMemo(
     () =>
@@ -481,7 +491,7 @@ export function PoliticianRequestScreen() {
 
   function resetForm() {
     setFullName("");
-    setEmail(citizenEmail ?? "");
+    setEmail(initialRequestEmail(citizenEmail));
     setPassword("");
     setRole("");
     setOrganization("");
@@ -491,6 +501,42 @@ export function PoliticianRequestScreen() {
     setPendingPhoto(null);
     setPhotoPreviewUri(null);
     setFieldErrors({});
+    setFormStep("form");
+  }
+
+  function onContinueToSummary() {
+    if (!citizenToken || !citizenUserId) {
+      appAlert(t("common.errorTitle"), t("politicianRequest.loginRequired"));
+      return;
+    }
+    if (!canSubmitNewApplication) {
+      appAlert(t("politicianRequest.successTitle"), t("politicianRequest.duplicateBlocked"));
+      return;
+    }
+
+    const payload = {
+      fullName,
+      email,
+      password,
+      role,
+      organization,
+      territoryType,
+      territoryLabel,
+      officialSourceUrl: officialSourceUrl.trim() || undefined,
+    };
+    const errors = validatePoliticianSignup(payload);
+    if (politicianFormHasErrors(errors)) {
+      const mapped: Record<string, string> = {};
+      for (const [key, code] of Object.entries(errors)) {
+        if (code) {
+          mapped[key] = t(`politicianRequest.errors.${key}.${code}`);
+        }
+      }
+      setFieldErrors(mapped);
+      return;
+    }
+    setFieldErrors({});
+    setFormStep("summary");
   }
 
   async function onPickPhoto() {
@@ -538,6 +584,7 @@ export function PoliticianRequestScreen() {
         }
       }
       setFieldErrors(mapped);
+      setFormStep("form");
       return;
     }
 
@@ -630,11 +677,26 @@ export function PoliticianRequestScreen() {
           <Text className="text-[15px] leading-[22px]" style={{ color: APP_INK_MUTED }}>
             {t("politicianRequest.introShort")}
           </Text>
+          <Text
+            className="mt-3 text-[14px] leading-[21px]"
+            style={{ color: APP_INK_MUTED }}
+          >
+            {t("politicianRequest.feeIntro")}
+          </Text>
+          <Text
+            className="mt-3 text-[13px] leading-[20px]"
+            style={{ color: APP_INK_MUTED }}
+          >
+            {t("politicianRequest.reconfirmNotice")}
+          </Text>
 
           <View className="mt-4 flex-row flex-wrap gap-2">
             {canSubmitNewApplication ? (
               <Pressable
-                onPress={() => setShowForm((v) => !v)}
+                onPress={() => {
+                  setShowForm((v) => !v);
+                  setFormStep("form");
+                }}
                 className="flex-row items-center rounded-full px-4 py-2 active:opacity-90"
                 style={[{ backgroundColor: APP_PRIMARY }, APP_CTA_SHADOW]}
               >
@@ -665,7 +727,56 @@ export function PoliticianRequestScreen() {
         />
       ) : null}
 
-      {showForm ? (
+      {showForm && formStep === "summary" ? (
+        <View className="mx-5 mt-4 p-4" style={APP_CARD_SHELL}>
+          <Text className="mb-3 font-heading text-lg" style={{ color: APP_PRIMARY }}>
+            {t("politicianRequest.summaryTitle")}
+          </Text>
+          {(
+            [
+              ["fullName", fullName],
+              ["email", email],
+              ["role", role],
+              ["organization", organization],
+              ["territoryType", t(`politicianRequest.territory.${territoryType}`)],
+              ["territoryLabel", territoryLabel],
+              ["officialSourceUrl", officialSourceUrl || "—"],
+            ] as const
+          ).map(([key, value]) => (
+            <View key={key} className="mb-2 border-b border-neutral-100 pb-2">
+              <Text className="text-xs text-neutral-500">
+                {t(`politicianRequest.fields.${key}`)}
+              </Text>
+              <Text className="mt-0.5 text-[15px] text-neutral-900">{value}</Text>
+            </View>
+          ))}
+          <Text
+            className="mt-3 text-center font-heading text-[16px]"
+            style={{ color: APP_PRIMARY }}
+          >
+            {t("politicianRequest.summaryAmount")}
+          </Text>
+          <Text className="mt-2 text-center text-sm" style={{ color: APP_INK_MUTED }}>
+            {t("politicianRequest.oneTimePaymentNote")}
+          </Text>
+          <View className="mt-4 gap-2">
+            <PrimaryCta
+              label={t("politicianRequest.summaryConfirmCta")}
+              onPress={() => void onSubmit()}
+              loading={submitting}
+              disabled={submitting}
+            />
+            <PrimaryCta
+              label={t("politicianRequest.summaryEditCta")}
+              onPress={() => setFormStep("form")}
+              variant="outline"
+              disabled={submitting}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {showForm && formStep === "form" ? (
         <View className="mx-5 mt-4 p-4" style={APP_CARD_SHELL}>
           <Text className="mb-3 font-heading text-lg" style={{ color: APP_PRIMARY }}>
             {t("politicianRequest.formTitle")}
@@ -675,10 +786,12 @@ export function PoliticianRequestScreen() {
             <AvatarImage
               uri={photoPreviewUri}
               size={88}
-              initials={initialsFromDisplayName(fullName || "?")}
+              gender={resolveFigureGender({
+                name: fullName,
+                designation: role,
+              })}
               iconSize={36}
               style={{
-                backgroundColor: APP_SURFACE_LAVENDER,
                 borderWidth: 2,
                 borderColor: `${APP_PRIMARY}22`,
               }}
@@ -705,15 +818,27 @@ export function PoliticianRequestScreen() {
 
           {(
             [
-              ["fullName", fullName, setFullName, "default"],
-              ["email", email, setEmail, "email-address"],
-              ["password", password, setPassword, "password"],
-              ["role", role, setRole, "default"],
-              ["organization", organization, setOrganization, "default"],
-              ["territoryLabel", territoryLabel, setTerritoryLabel, "default"],
-              ["officialSourceUrl", officialSourceUrl, setOfficialSourceUrl, "url"],
+              ["fullName", fullName, setFullName, "default", undefined],
+              [
+                "email",
+                email,
+                setEmail,
+                "email-address",
+                t("politicianRequest.emailPlaceholder"),
+              ],
+              ["password", password, setPassword, "password", undefined],
+              [
+                "role",
+                role,
+                setRole,
+                "default",
+                t("politicianRequest.rolePlaceholder"),
+              ],
+              ["organization", organization, setOrganization, "default", undefined],
+              ["territoryLabel", territoryLabel, setTerritoryLabel, "default", undefined],
+              ["officialSourceUrl", officialSourceUrl, setOfficialSourceUrl, "url", undefined],
             ] as const
-          ).map(([key, value, setter, keyboard]) => (
+          ).map(([key, value, setter, keyboard, placeholder]) => (
             <View key={key} className="mb-3">
               <Text className="mb-1.5 text-sm font-medium text-neutral-500">
                 {t(`politicianRequest.fields.${key}`)}
@@ -737,8 +862,9 @@ export function PoliticianRequestScreen() {
                   }
                   autoCapitalize={key === "email" ? "none" : "words"}
                   autoCorrect={key === "email" ? false : undefined}
-                  className="px-4 py-3.5 text-base text-neutral-900"
+                  placeholder={placeholder}
                   placeholderTextColor="#9ca3af"
+                  className="px-4 py-3.5 text-base text-neutral-900"
                 />
               </AuthFieldShell>
               {fieldErrors[key] ? (
@@ -747,6 +873,11 @@ export function PoliticianRequestScreen() {
               {key === "email" ? (
                 <Text className="mt-1.5 text-xs leading-4 text-neutral-500">
                   {t("politicianRequest.emailHint")}
+                </Text>
+              ) : null}
+              {key === "password" ? (
+                <Text className="mt-1.5 text-xs leading-4 text-neutral-500">
+                  {t("politicianRequest.passwordHint")}
                 </Text>
               ) : null}
             </View>
@@ -764,10 +895,13 @@ export function PoliticianRequestScreen() {
             />
           </View>
 
+          <Text className="mb-3 text-center text-sm font-semibold" style={{ color: APP_PRIMARY }}>
+            {t("politicianRequest.oneTimePaymentNote")}
+          </Text>
+
           <PrimaryCta
-            label={t("politicianRequest.submitAndPayCta")}
-            onPress={() => void onSubmit()}
-            loading={submitting}
+            label={t("politicianRequest.summaryConfirmCta")}
+            onPress={onContinueToSummary}
             disabled={submitting}
           />
         </View>

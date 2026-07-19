@@ -1,4 +1,5 @@
 import { appAlert } from "../../utils/appAlert";
+import { localizeBallotText } from "../../utils/ballotContentLocalize";
 import { ballotDetailsForDisplay } from "../../utils/ballotDisplay";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -77,11 +78,16 @@ function topicTitle(
   t: (key: string) => string,
   nameKey: string | null | undefined,
   fallback: string,
+  language?: string,
 ): string {
-  return surveyDisplayTitle(t, {
-    surveyText: fallback,
-    topicNameKey: nameKey,
-  });
+  return surveyDisplayTitle(
+    t,
+    {
+      surveyText: fallback,
+      topicNameKey: nameKey,
+    },
+    language,
+  );
 }
 
 type Nav = NativeStackNavigationProp<HomeStackParamList, "SurveyDetail">;
@@ -202,8 +208,15 @@ export function SurveyDetailScreen() {
     setBinary(next);
     voteMut.mutate({ vote: next });
   }
-  const question =
-    params.questionText?.trim() || params.surveyText;
+  const question = surveyDisplayTitle(
+    t,
+    {
+      surveyText: params.surveyText,
+      questionText: params.questionText,
+      topicNameKey: params.topicNameKey,
+    },
+    i18n.language,
+  );
   const heroSubtitle = isScale
     ? t("surveys.thematicSubtitle")
     : t("surveyDetail.subtitle");
@@ -259,7 +272,7 @@ export function SurveyDetailScreen() {
               className="text-xs font-semibold uppercase tracking-wide"
               style={{ color: APP_PRIMARY }}
             >
-              {topicTitle(t, params.topicNameKey, params.surveyText)}
+              {topicTitle(t, params.topicNameKey, params.surveyText, i18n.language)}
             </Text>
           ) : null}
           <Text className="mt-1 text-[22px] font-heading leading-8 text-neutral-900">
@@ -270,7 +283,7 @@ export function SurveyDetailScreen() {
               className="mt-2 text-base leading-6"
               style={{ color: APP_INK_MUTED }}
             >
-              {displayDetails}
+              {localizeBallotText(displayDetails, i18n.language)}
             </Text>
           ) : null}
         </View>

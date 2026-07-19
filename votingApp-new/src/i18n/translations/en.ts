@@ -21,6 +21,7 @@ export default {
     showPassword: "Show password",
     hidePassword: "Hide password",
     verifiedBadge: "Verified",
+    clear: "Clear",
   },
   google: {
     signIn: "Sign in with Google",
@@ -207,6 +208,9 @@ export default {
     like: "Like",
     dislike: "Dislike",
     golden: "Golden vote",
+    goldenHelp:
+      "Il Voto d'oro è la tua preferenza settimanale: puoi assegnarlo a un solo politico a settimana, quello che consideri il migliore in assoluto.",
+    goldenHelpA11y: "Golden vote explanation",
     voteOkTitle: "Vote recorded",
     voteUpdatedTitle: "Vote updated",
     votesRemaining: "Votes remaining today: {{count}}",
@@ -263,6 +267,14 @@ export default {
   },
   personList: {
     empty: "No public figures returned for your account.",
+    searchPlaceholder: "Search by name, role or municipality…",
+    searchEmpty: "No politicians match your filters.",
+    searchResults: "{{count}} results",
+    filterRole: "Role",
+    filterMunicipality: "Municipality",
+    filterAllRoles: "All roles",
+    filterAllMunicipalities: "All municipalities",
+    clearFilters: "Clear filters",
   },
   questionList: {
     empty: "No consultations available for your city.",
@@ -272,11 +284,22 @@ export default {
     countInCityIndex: "Active consultations in your city: {{count}}",
     countIndexLoading: "Loading consultation counts…",
     countIndexUnavailable: "Could not load consultation counts for cities.",
+    answerAllCta: "Answer all questions",
+    progress: "{{current}} di {{total}}",
   },
   consultationSearch: {
     header: "Search consultations",
     placeholder: "Search consultations…",
     noMatches: "No consultations match your search.",
+  },
+  consultationPack: {
+    title: "Consultation",
+    intro:
+      "Answer all consultation questions on one screen, then submit your responses.",
+    empty: "There are no unanswered questions right now.",
+    submitAll: "Submit answers",
+    submitSuccess: "Your answers were recorded.",
+    selectAtLeastOne: "Select at least one answer before submitting.",
   },
   surveyList: {
     intro:
@@ -287,6 +310,7 @@ export default {
     yourRating: "Your rating: {{rating}} / 5",
   },
   surveys: {
+    label: "Sondaggio",
     topics: {
       roads: "Roads",
       transport: "Public transport",
@@ -714,12 +738,25 @@ export default {
       "Politicians can submit a registration request here. Agorà will verify your profile before it appears in the app.",
     introShort:
       "Register as a politician to access the dashboard and premium analytics after verification.",
+    feeIntro:
+      "L'inserimento nel database Agorà richiede una verifica una tantum di 10€. Questo garantisce che il database resti affidabile, evita profili falsi, e rende tracciabile chi richiede l'inserimento. Una volta verificato, il tuo profilo resterà attivo — ti chiederemo solo una riconferma periodica per mantenerlo aggiornato.",
+    reconfirmNotice:
+      "Ogni mese ti chiederemo di confermare che sei ancora in carica. Se non rispondi entro 7 giorni dalla scadenza, il profilo verrà rimosso automaticamente per mantenere il database aggiornato.",
+    oneTimePaymentNote: "Pagamento unico di 10€ — nessun costo ricorrente.",
+    summaryTitle: "Riepilogo della richiesta",
+    summaryAmount: "Importo: 10€ (pagamento unico)",
+    summaryConfirmCta: "Conferma e continua al pagamento",
+    summaryEditCta: "Modifica dati",
     submitCta: "Submit politician request",
     submitAndPayCta: "Submit & pay",
     hideForm: "Hide form",
     formTitle: "Politician registration",
+    emailPlaceholder: "nome@esempio.it",
     emailHint:
       "Any valid email is accepted (including Gmail). An institutional address is helpful for verification, but personal emails are allowed — Agorà reviews every application manually.",
+    passwordHint: "Crea una password per gestire il tuo profilo e le riconferme future.",
+    rolePlaceholder:
+      "Es: Consigliere comunale, Consigliere provinciale, Consigliere regionale",
     addPhoto: "Add profile photo",
     changePhoto: "Change profile photo",
     photoHint: "Optional. Shown on the Politicians list after admin approval.",
@@ -778,7 +815,7 @@ export default {
       fullName: "Full name",
       email: "Email",
       password: "Password",
-      role: "Role",
+      role: "Carica politica",
       organization: "Organization / institution",
       territoryType: "Territory type",
       territoryLabel: "Territory",
@@ -804,7 +841,7 @@ export default {
       fullName: { required: "Enter your full name." },
       email: { invalid: "Enter a valid email." },
       password: { min: "Password must be at least 8 characters." },
-      role: { required: "Enter your role." },
+      role: { required: "Enter your political office." },
       organization: { required: "Enter your organization." },
       territoryType: { invalid: "Select a territory type." },
       territoryLabel: { required: "Enter your territory." },

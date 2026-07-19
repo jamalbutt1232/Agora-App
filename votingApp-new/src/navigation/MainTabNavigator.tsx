@@ -1,8 +1,10 @@
 import { MaterialIcons } from "@expo/vector-icons";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { BottomTabBar } from "@react-navigation/bottom-tabs";
 import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -22,6 +24,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 /** Icon row only — label is rendered separately by the tab bar below. */
 const TAB_ICON_SIZE = 22;
 const TAB_PILL_HEIGHT = 30;
+const TAB_CONTENT_HEIGHT = 56;
 
 type MaterialIconName = ComponentProps<typeof MaterialIcons>["name"];
 
@@ -52,13 +55,26 @@ function TabBarIcon({
   );
 }
 
+/** Solid white chrome behind icons + system inset (never purple / transparent). */
+function OpaqueTabBar(props: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 8);
+  return (
+    <View style={{ backgroundColor: "#FFFFFF" }}>
+      <BottomTabBar {...props} />
+      {bottomPad > 0 ? (
+        <View style={{ height: bottomPad, backgroundColor: "#FFFFFF" }} />
+      ) : null}
+    </View>
+  );
+}
+
 export function MainTabNavigator() {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
-  const tabBarHeight = 52 + Math.max(insets.bottom, 8);
 
   return (
     <Tab.Navigator
+      tabBar={(props) => <OpaqueTabBar {...props} />}
       screenOptions={{
         headerShown: true,
         headerStyle: { backgroundColor: colors.primary },
@@ -72,6 +88,7 @@ export function MainTabNavigator() {
         tabBarInactiveTintColor: "#8B8B95",
         tabBarAllowFontScaling: false,
         tabBarLabelPosition: "below-icon",
+        tabBarHideOnKeyboard: true,
         tabBarIconStyle: {
           marginTop: 0,
           marginBottom: 0,
@@ -89,17 +106,29 @@ export function MainTabNavigator() {
         },
         tabBarStyle: {
           backgroundColor: "#FFFFFF",
-          borderTopWidth: 1,
+          borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: APP_CARD_BORDER,
-          height: tabBarHeight,
+          height: TAB_CONTENT_HEIGHT,
           paddingTop: 4,
-          paddingBottom: Math.max(insets.bottom, 8),
-          elevation: 16,
-          shadowColor: APP_PRIMARY,
-          shadowOffset: { width: 0, height: -4 },
-          shadowOpacity: 0.1,
-          shadowRadius: 12,
+          // Inset padding is painted by OpaqueTabBar filler (avoids purple bleed).
+          paddingBottom: 4,
+          elevation: 12,
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.08,
+          shadowRadius: 8,
         },
+        tabBarBackground: () => (
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFillObject,
+              { backgroundColor: "#FFFFFF" },
+            ]}
+          />
+        ),
+        // Keep RN safe-area padding off the bar itself; we pad with white below.
+        safeAreaInsets: { bottom: 0, top: 0, left: 0, right: 0 },
       }}
     >
       <Tab.Screen
