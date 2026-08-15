@@ -212,6 +212,8 @@ export default {
     like: "Mi piace",
     dislike: "Non mi piace",
     golden: "Voto d'oro",
+    voteExpiresNotice:
+      "Il tuo voto scade dopo 7 giorni e potrà essere rinnovato.",
     goldenHelp:
       "Il Voto d'oro è la tua preferenza settimanale: puoi assegnarlo a un solo politico a settimana, quello che consideri il migliore in assoluto.",
     goldenHelpA11y: "Spiegazione Voto d'oro",
@@ -651,8 +653,8 @@ export default {
     intro: "Scegli quali avvisi ricevere. Puoi modificarli in qualsiasi momento.",
     pushEnabled: "Notifiche push",
     consultationAlerts: "Nuove consultazioni comunali",
-    voteRenewalReminders: "Promemoria rinnovo voto settimanale",
-    resultsAlerts: "Risultati pubblicati",
+    voteRenewalReminders: "Promemoria rinnovo voto (prima della scadenza a 7 giorni)",
+    resultsAlerts: "Avvisi nuovi contenuti (politici e risultati pubblicati)",
     save: "Salva preferenze",
     saved: "Preferenze notifiche aggiornate.",
     loadFailed: "Impossibile caricare le preferenze.",
@@ -722,8 +724,9 @@ export default {
     },
   },
   expiringVotes: {
-    intro: "I voti ai politici dati più di 23 giorni fa scadranno presto. Rinnovali per mantenere il tuo voto attivo.",
-    empty: "Nessun voto in scadenza nella prossima settimana.",
+    intro:
+      "I voti ai politici scadono dopo 7 giorni. Rinnova i voti in scadenza per mantenere il tuo voto attivo.",
+    empty: "Nessun voto in scadenza nei prossimi giorni.",
     renewBy: "Rinnova entro {{date}}",
   },
   editProfile: {

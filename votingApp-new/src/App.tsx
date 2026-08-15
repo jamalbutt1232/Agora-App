@@ -25,6 +25,7 @@ import {
 } from "./services/storageService";
 import { useAuthStore } from "./store/authStore";
 import { parsePersistedCitizenAuth } from "./utils/helpers";
+import { configurePushNotifications } from "./utils/configurePushNotifications";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -59,6 +60,7 @@ function AuthBootstrap({ children }: { children: ReactNode }) {
     (async () => {
       await hydrateAppLanguage();
       await configureAndroidNavigationBar();
+      await configurePushNotifications();
       await migrateCitizenSessionFromSecureStore();
       if (cancelled) return;
       const json = await loadCitizenSessionJson();

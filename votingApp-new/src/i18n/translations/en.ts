@@ -208,8 +208,10 @@ export default {
     like: "Like",
     dislike: "Dislike",
     golden: "Golden vote",
+    voteExpiresNotice:
+      "Your vote expires after 7 days and can then be renewed.",
     goldenHelp:
-      "Il Voto d'oro è la tua preferenza settimanale: puoi assegnarlo a un solo politico a settimana, quello che consideri il migliore in assoluto.",
+      "The Golden Vote is your weekly preference: you can assign it to only one politician per week — the one you consider the absolute best.",
     goldenHelpA11y: "Golden vote explanation",
     voteOkTitle: "Vote recorded",
     voteUpdatedTitle: "Vote updated",
@@ -646,8 +648,8 @@ export default {
     intro: "Choose which alerts you receive. You can change these anytime.",
     pushEnabled: "Push notifications",
     consultationAlerts: "New municipal consultations",
-    voteRenewalReminders: "Weekly vote renewal reminders",
-    resultsAlerts: "Published results",
+    voteRenewalReminders: "Vote renewal reminders (before 7-day expiry)",
+    resultsAlerts: "New content alerts (politicians and published results)",
     save: "Save preferences",
     saved: "Notification preferences updated.",
     loadFailed: "Could not load notification preferences.",
@@ -716,8 +718,9 @@ export default {
     },
   },
   expiringVotes: {
-    intro: "Politician votes you cast more than 23 days ago will expire soon. Renew them to keep your voice counted.",
-    empty: "No votes are expiring in the next week.",
+    intro:
+      "Politician votes expire after 7 days. Renew votes that are about to expire to keep your voice counted.",
+    empty: "No votes are expiring in the next few days.",
     renewBy: "Renew by {{date}}",
   },
   editProfile: {

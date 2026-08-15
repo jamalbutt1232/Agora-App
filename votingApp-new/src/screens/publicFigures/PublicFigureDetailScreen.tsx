@@ -331,6 +331,7 @@ export function PublicFigureDetailScreen() {
         ) : (
         <>
         <View className="gap-2.5 px-3 py-3">
+         
           <Pressable
             onPress={() => castVote(1, 0)}
             disabled={likeDisabled}
@@ -397,6 +398,13 @@ export function PublicFigureDetailScreen() {
               <MaterialIcons name="help-outline" size={22} color="#d97706" />
             </Pressable>
           </View>
+           <Text
+            className="px-0.5 text-center text-sm leading-4 font-bold mt-2 font-heading"
+            style={{ color: APP_INK_MUTED }}
+            accessibilityRole="text"
+          >
+            {t("figureDetail.voteExpiresNotice")}
+          </Text>
         </View>
         {showGoldenHelp ? (
           <View className="px-3 pb-3">
